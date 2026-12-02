@@ -1,0 +1,377 @@
+{
+  "id": "wb_cet4_core",
+  "name": "大学英语四级核心词书 (CET-4)",
+  "category": "CET4",
+  "description": "精选四级高频核心词汇，配英美双音标、高亮双语例句、词根助记与词形变化",
+  "author": "FreeMOMO Open Lexicon",
+  "license": "MIT",
+  "sortOrder": 0,
+  "words": [
+    {
+      "id": "w_fast",
+      "word": "fast",
+      "phoneticUk": "fɑːst",
+      "phoneticUs": "fæst",
+      "partOfSpeech": "adj. / adv. / v.",
+      "chineseDefinition": "[形] 快的；迅速的；稳固的\n[副] 迅速地；紧紧地\n[动] 禁食；斋戒",
+      "englishDefinition": "moving or capable of moving at high speed; firmly fixed; abstain from food",
+      "examples": [
+        {
+          "english": "He drives too fast on wet roads.",
+          "chinese": "他在湿滑路面上开车太快了。",
+          "highlightWord": "fast"
+        },
+        {
+          "english": "You can swim fast with proper breathing.",
+          "chinese": "掌握正确呼吸后你能游得很快。",
+          "highlightWord": "fast"
+        },
+        {
+          "english": "The office clock is five minutes fast.",
+          "chinese": "办公室的钟快了五分钟。",
+          "highlightWord": "fast"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "fast asleep",
+          "meaning": "熟睡的"
+        },
+        {
+          "phrase": "hold fast to",
+          "meaning": "坚守；紧紧抓住"
+        }
+      ],
+      "rootsAndAffixes": "源自古英语 fæst（牢固的、紧的 → 迅速的）；考研熟词僻义：稳固的、禁食",
+      "inflections": "比较级 faster | 最高级 fastest | 过去式 fasted | 现在分词 fasting",
+      "difficulty": 2,
+      "tags": [
+        "CET-4",
+        "Core"
+      ]
+    },
+    {
+      "id": "w_abandon",
+      "word": "abandon",
+      "phoneticUk": "əˈbændən",
+      "phoneticUs": "əˈbændən",
+      "partOfSpeech": "v. / n.",
+      "chineseDefinition": "[动] 放弃；抛弃；中止\n[名] 放任；狂热",
+      "englishDefinition": "give up completely a course of action or practice",
+      "examples": [
+        {
+          "english": "They refused to abandon the research project despite funding cuts.",
+          "chinese": "尽管经费缩减，他们仍拒绝放弃该研究项目。",
+          "highlightWord": "abandon"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "abandon oneself to",
+          "meaning": "沉湎于；陷入"
+        }
+      ],
+      "rootsAndAffixes": "ab-（离开）+ bandon（控制、管辖）→ 脱离掌控 → 放弃",
+      "inflections": "过去式 abandoned | 现在分词 abandoning",
+      "difficulty": 3,
+      "tags": [
+        "CET-4",
+        "考研"
+      ]
+    },
+    {
+      "id": "w_accurate",
+      "word": "accurate",
+      "phoneticUk": "ˈækjərət",
+      "phoneticUs": "ˈækjərət",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 精确的；准确的；正确无误的",
+      "englishDefinition": "correct in all details; exact",
+      "examples": [
+        {
+          "english": "The sensor provides highly accurate temperature readings.",
+          "chinese": "该传感器提供高度准确的温度读数。",
+          "highlightWord": "accurate"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "accurate to the millisecond",
+          "meaning": "精确到毫秒"
+        }
+      ],
+      "rootsAndAffixes": "ac-（加强）+ cur（关心、注意）+ -ate → 极其用心的 → 精确的",
+      "inflections": "副词 accurately | 名词 accuracy",
+      "difficulty": 3,
+      "tags": [
+        "CET-4",
+        "IELTS"
+      ]
+    },
+    {
+      "id": "w_adapt",
+      "word": "adapt",
+      "phoneticUk": "əˈdæpt",
+      "phoneticUs": "əˈdæpt",
+      "partOfSpeech": "v.",
+      "chineseDefinition": "[动] 适应；调整；改编",
+      "englishDefinition": "make suitable for a new use or purpose; modify",
+      "examples": [
+        {
+          "english": "Organisms must adapt quickly to shifting climates.",
+          "chinese": "生物体必须迅速适应不断变化的气候。",
+          "highlightWord": "adapt"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "adapt to changes",
+          "meaning": "适应变化"
+        }
+      ],
+      "rootsAndAffixes": "ad-（朝向）+ apt（适合的）→ 使适合 → 适应；改编",
+      "inflections": "过去式 adapted | 名词 adaptation",
+      "difficulty": 3,
+      "tags": [
+        "CET-4",
+        "CET-6"
+      ]
+    },
+    {
+      "id": "w_advocate",
+      "word": "advocate",
+      "phoneticUk": "ˈædvəkeɪt",
+      "phoneticUs": "ˈædvəkeɪt",
+      "partOfSpeech": "v. / n.",
+      "chineseDefinition": "[动] 提倡；拥护；主张\n[名] 拥护者；辩护律师",
+      "englishDefinition": "publicly recommend or support",
+      "examples": [
+        {
+          "english": "Many educators advocate active recall over passive rereading.",
+          "chinese": "许多教育者提倡主动回忆而非被动重读。",
+          "highlightWord": "advocate"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "staunch advocate",
+          "meaning": "坚定的拥护者"
+        }
+      ],
+      "rootsAndAffixes": "ad-（向）+ voc（声音、喊叫）+ -ate → 发声支持 → 提倡",
+      "inflections": "过去式 advocated | 现在分词 advocating",
+      "difficulty": 5,
+      "tags": [
+        "CET-4",
+        "考研",
+        "IELTS"
+      ]
+    },
+    {
+      "id": "w_allocate",
+      "word": "allocate",
+      "phoneticUk": "ˈæləkeɪt",
+      "phoneticUs": "ˈæləkeɪt",
+      "partOfSpeech": "v.",
+      "chineseDefinition": "[动] 分配；拨出；划拨",
+      "englishDefinition": "distribute resources or duties for a particular purpose",
+      "examples": [
+        {
+          "english": "You can allocate thirty minutes every morning to vocabulary review.",
+          "chinese": "你可以每天早晨分配三十分钟用于词汇复习。",
+          "highlightWord": "allocate"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "allocate funds for",
+          "meaning": "为……拨款"
+        }
+      ],
+      "rootsAndAffixes": "al-（向）+ loc（地方）+ -ate → 放到指定位置 → 分配",
+      "inflections": "过去式 allocated | 名词 allocation",
+      "difficulty": 5,
+      "tags": [
+        "CET-4",
+        "CET-6",
+        "GMAT"
+      ]
+    },
+    {
+      "id": "w_ambiguous",
+      "word": "ambiguous",
+      "phoneticUk": "æmˈbɪɡjuəs",
+      "phoneticUs": "æmˈbɪɡjuəs",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 模棱两可的；含糊不清的；有歧义的",
+      "englishDefinition": "open to more than one interpretation; unclear",
+      "examples": [
+        {
+          "english": "Avoid ambiguous wording when drafting technical specifications.",
+          "chinese": "起草技术规范时应避免含糊不清的措辞。",
+          "highlightWord": "ambiguous"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "ambiguous attitude",
+          "meaning": "暧昧不明的态度"
+        }
+      ],
+      "rootsAndAffixes": "ambi-（两边）+ ag（驱动）+ -uous → 导向两边的 → 模棱两可的",
+      "inflections": "名词 ambiguity | 副词 ambiguously",
+      "difficulty": 5,
+      "tags": [
+        "CET-4",
+        "CET-6",
+        "TOEFL"
+      ]
+    },
+    {
+      "id": "w_anticipate",
+      "word": "anticipate",
+      "phoneticUk": "ænˈtɪsɪpeɪt",
+      "phoneticUs": "ænˈtɪsɪpeɪt",
+      "partOfSpeech": "v.",
+      "chineseDefinition": "[动] 预期；预料；期盼；先于……行动",
+      "englishDefinition": "regard as probable; expect or predict",
+      "examples": [
+        {
+          "english": "Engineers must anticipate edge cases before deployment.",
+          "chinese": "工程师必须在部署前预判极端边界情况。",
+          "highlightWord": "anticipate"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "anticipate challenges",
+          "meaning": "预见挑战"
+        }
+      ],
+      "rootsAndAffixes": "anti-（在前）+ cip（拿、抓）+ -ate → 提前把握 → 预期",
+      "inflections": "过去式 anticipated | 名词 anticipation",
+      "difficulty": 5,
+      "tags": [
+        "CET-4",
+        "IELTS"
+      ]
+    },
+    {
+      "id": "w_assess",
+      "word": "assess",
+      "phoneticUk": "əˈses",
+      "phoneticUs": "əˈses",
+      "partOfSpeech": "v.",
+      "chineseDefinition": "[动] 评估；评定；估算",
+      "englishDefinition": "evaluate or estimate the nature, ability, or quality of",
+      "examples": [
+        {
+          "english": "Spaced repetition helps learners accurately assess memory strength.",
+          "chinese": "间隔重复帮助学习者准确评估记忆强度。",
+          "highlightWord": "assess"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "assess the impact",
+          "meaning": "评估影响"
+        }
+      ],
+      "rootsAndAffixes": "as-（在旁）+ sess（坐）→ 法官坐在旁边核定税额 → 评估",
+      "inflections": "过去式 assessed | 名词 assessment",
+      "difficulty": 4,
+      "tags": [
+        "CET-4",
+        "IELTS"
+      ]
+    },
+    {
+      "id": "w_coherent",
+      "word": "coherent",
+      "phoneticUk": "kəʊˈhɪərənt",
+      "phoneticUs": "koʊˈhɪrənt",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 连贯的；条理清楚的；一致的",
+      "englishDefinition": "logical and consistent; united as a whole",
+      "examples": [
+        {
+          "english": "She presented a coherent argument backed by empirical evidence.",
+          "chinese": "她提出了有实证证据支撑、条理清晰的论点。",
+          "highlightWord": "coherent"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "coherent strategy",
+          "meaning": "连贯一致的策略"
+        }
+      ],
+      "rootsAndAffixes": "co-（共同）+ her（粘附）+ -ent → 紧密粘合在一起 → 连贯的",
+      "inflections": "名词 coherence | 副词 coherently",
+      "difficulty": 5,
+      "tags": [
+        "CET-4",
+        "CET-6",
+        "IELTS"
+      ]
+    },
+    {
+      "id": "w_cultivate",
+      "word": "cultivate",
+      "phoneticUk": "ˈkʌltɪveɪt",
+      "phoneticUs": "ˈkʌltɪveɪt",
+      "partOfSpeech": "v.",
+      "chineseDefinition": "[动] 培养；耕作；陶冶；建立（友谊）",
+      "englishDefinition": "prepare and use land for crops; try to acquire or develop a skill",
+      "examples": [
+        {
+          "english": "Reading primary literature helps cultivate critical thinking.",
+          "chinese": "阅读一手文献有助于培养批判性思维。",
+          "highlightWord": "cultivate"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "cultivate a habit",
+          "meaning": "培养习惯"
+        }
+      ],
+      "rootsAndAffixes": "cult（耕种、培养）+ -ivate → 耕耘与培育",
+      "inflections": "过去式 cultivated | 名词 cultivation",
+      "difficulty": 4,
+      "tags": [
+        "CET-4",
+        "考研"
+      ]
+    },
+    {
+      "id": "w_crucial",
+      "word": "crucial",
+      "phoneticUk": "ˈkruːʃl",
+      "phoneticUs": "ˈkruːʃl",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 至关重要的；决定性的",
+      "englishDefinition": "decisive or critical, especially in the success or failure of something",
+      "examples": [
+        {
+          "english": "Timely review right before forgetting is crucial for retention.",
+          "chinese": "在即将遗忘前及时复习对记忆保留至关重要。",
+          "highlightWord": "crucial"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "play a crucial role",
+          "meaning": "扮演至关重要的角色"
+        }
+      ],
+      "rootsAndAffixes": "cruc（十字架、交叉路口）+ -ial → 处于十字路口的 → 关键性的",
+      "inflections": "副词 crucially",
+      "difficulty": 3,
+      "tags": [
+        "CET-4",
+        "IELTS"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "files": [
+    "wb_cet4_core.json",
+    "wb_cet6_core.json",
+    "wb_kaoyan_core.json",
+    "wb_ielts_core.json",
+    "wb_toefl_core.json",
+    "wb_gre_core.json",
+    "wb_gmat_core.json"
+  ]
+}

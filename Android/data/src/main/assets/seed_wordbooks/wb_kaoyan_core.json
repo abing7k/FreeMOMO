@@ -1,0 +1,307 @@
+{
+  "id": "wb_kaoyan_core",
+  "name": "考研英语大纲高频词书",
+  "category": "KAOYAN",
+  "description": "针对研究生入学英语考试深度编排，包含熟词僻义、派生词与真题级例句",
+  "author": "FreeMOMO Open Lexicon",
+  "license": "MIT",
+  "sortOrder": 2,
+  "words": [
+    {
+      "id": "w_chronicle",
+      "word": "chronicle",
+      "phoneticUk": "ˈkrɒnɪkl",
+      "phoneticUs": "ˈkrɑːnɪkl",
+      "partOfSpeech": "n. / v.",
+      "chineseDefinition": "[名] 编年史；历史记录\n[动] 按时间顺序记录",
+      "englishDefinition": "a factual written account of important or historical events in order of time",
+      "examples": [
+        {
+          "english": "Review logs chronicle every step of your vocabulary mastery.",
+          "chinese": "复习日志按时间顺序记录了你掌握词汇的每一步。",
+          "highlightWord": "chronicle"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "chronicle the evolution",
+          "meaning": "记录演变历程"
+        }
+      ],
+      "rootsAndAffixes": "chron（时间）+ -icle → 按时间排列的记录 → 编年史",
+      "inflections": "过去式 chronicled | 现在分词 chronicling",
+      "difficulty": 6,
+      "tags": [
+        "考研",
+        "TOEFL"
+      ]
+    },
+    {
+      "id": "w_conspicuous",
+      "word": "conspicuous",
+      "phoneticUk": "kənˈspɪkjuəs",
+      "phoneticUs": "kənˈspɪkjuəs",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 显眼的；引人注目的；明显的",
+      "englishDefinition": "standing out so as to be clearly visible",
+      "examples": [
+        {
+          "english": "Key words are highlighted in a conspicuous coral color within examples.",
+          "chinese": "关键词在例句中以醒目的珊瑚色高亮显示。",
+          "highlightWord": "conspicuous"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "conspicuous success",
+          "meaning": "显著的成功"
+        }
+      ],
+      "rootsAndAffixes": "con-（加强）+ spic（看）+ -uous → 一眼就能看到的 → 显眼的",
+      "inflections": "副词 conspicuously",
+      "difficulty": 6,
+      "tags": [
+        "考研",
+        "GRE"
+      ]
+    },
+    {
+      "id": "w_discrepancy",
+      "word": "discrepancy",
+      "phoneticUk": "dɪˈskrepənsi",
+      "phoneticUs": "dɪˈskrepənsi",
+      "partOfSpeech": "n.",
+      "chineseDefinition": "[名] 差异；不一致；出入",
+      "englishDefinition": "a lack of compatibility or similarity between two or more facts",
+      "examples": [
+        {
+          "english": "Sync logs resolve any discrepancy between mobile and tablet progress.",
+          "chinese": "同步日志能消解手机与平板学习进度之间的任何差异。",
+          "highlightWord": "discrepancy"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "wide discrepancy",
+          "meaning": "巨大的出入"
+        }
+      ],
+      "rootsAndAffixes": "dis-（分开）+ crep（发声）+ -ancy → 发出不和谐音 → 差异",
+      "inflections": "复数 discrepancies",
+      "difficulty": 7,
+      "tags": [
+        "考研",
+        "IELTS",
+        "GMAT"
+      ]
+    },
+    {
+      "id": "w_foster",
+      "word": "foster",
+      "phoneticUk": "ˈfɒstə(r)",
+      "phoneticUs": "ˈfɔːstər",
+      "partOfSpeech": "v. / adj.",
+      "chineseDefinition": "[动] 促进；培养；抚育\n[形] 寄养的",
+      "englishDefinition": "encourage or promote the development of something good",
+      "examples": [
+        {
+          "english": "Open-source communities foster transparent collaboration.",
+          "chinese": "开源社区促进透明协作。",
+          "highlightWord": "foster"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "foster innovation",
+          "meaning": "促进创新"
+        }
+      ],
+      "rootsAndAffixes": "源自古英语 fostrian（供给食物、养育）→ 培养",
+      "inflections": "过去式 fostered | 现在分词 fostering",
+      "difficulty": 5,
+      "tags": [
+        "考研",
+        "CET-6"
+      ]
+    },
+    {
+      "id": "w_harness",
+      "word": "harness",
+      "phoneticUk": "ˈhɑːnɪs",
+      "phoneticUs": "ˈhɑːrnɪs",
+      "partOfSpeech": "v. / n.",
+      "chineseDefinition": "[动] 利用（自然力或技术）；控制\n[名] 马具；安全带",
+      "englishDefinition": "control and make use of natural resources or technology",
+      "examples": [
+        {
+          "english": "FreeMOMO harnesses stochastic dynamic programming to schedule reviews.",
+          "chinese": "FreeMOMO 利用随机动态规划来编排复习计划。",
+          "highlightWord": "harness"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "harness the power of",
+          "meaning": "利用……的力量"
+        }
+      ],
+      "rootsAndAffixes": "原指给马套上挽具使其做功 → 驾驭、有效利用",
+      "inflections": "过去式 harnessed | 现在分词 harnessing",
+      "difficulty": 5,
+      "tags": [
+        "考研",
+        "IELTS",
+        "TOEFL"
+      ]
+    },
+    {
+      "id": "w_intricate",
+      "word": "intricate",
+      "phoneticUk": "ˈɪntrɪkət",
+      "phoneticUs": "ˈɪntrɪkət",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 错综复杂的；精细复杂的",
+      "englishDefinition": "very complicated or detailed",
+      "examples": [
+        {
+          "english": "Neural memory consolidation involves an intricate network of synapses.",
+          "chinese": "神经记忆巩固涉及错综复杂的突触网络。",
+          "highlightWord": "intricate"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "intricate mechanism",
+          "meaning": "精密复杂的机制"
+        }
+      ],
+      "rootsAndAffixes": "in-（进入）+ tric（障碍、缠绕）+ -ate → 缠绕在一起的 → 错综复杂的",
+      "inflections": "副词 intricately | 名词 intricacy",
+      "difficulty": 6,
+      "tags": [
+        "考研",
+        "TOEFL",
+        "GRE"
+      ]
+    },
+    {
+      "id": "w_perpetual",
+      "word": "perpetual",
+      "phoneticUk": "pəˈpetʃuəl",
+      "phoneticUs": "pərˈpetʃuəl",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 永久的；持续不断的；无休止的",
+      "englishDefinition": "never ending or changing; occurring repeatedly",
+      "examples": [
+        {
+          "english": "Language acquisition is a perpetual journey of curiosity.",
+          "chinese": "语言习得是一段永不止息的探索之旅。",
+          "highlightWord": "perpetual"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "perpetual motion",
+          "meaning": "永动；持续运转"
+        }
+      ],
+      "rootsAndAffixes": "per-（贯穿始终）+ pet（追求、前往）+ -ual → 一直向前不停 → 永久的",
+      "inflections": "副词 perpetually",
+      "difficulty": 6,
+      "tags": [
+        "考研",
+        "CET-6"
+      ]
+    },
+    {
+      "id": "w_pragmatic",
+      "word": "pragmatic",
+      "phoneticUk": "præɡˈmætɪk",
+      "phoneticUs": "præɡˈmætɪk",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 务实的；实用主义的；讲求实效的",
+      "englishDefinition": "dealing with things sensibly and realistically in a practical way",
+      "examples": [
+        {
+          "english": "Building an offline-first architecture was a pragmatic engineering choice.",
+          "chinese": "构建离线优先架构是一项务实的工程选择。",
+          "highlightWord": "pragmatic"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "pragmatic approach",
+          "meaning": "务实的方法"
+        }
+      ],
+      "rootsAndAffixes": "pragma（行动、事务）+ -tic → 重视实际行动的 → 务实的",
+      "inflections": "副词 pragmatically | 名词 pragmatism",
+      "difficulty": 6,
+      "tags": [
+        "考研",
+        "GRE",
+        "GMAT"
+      ]
+    },
+    {
+      "id": "w_resilient",
+      "word": "resilient",
+      "phoneticUk": "rɪˈzɪliənt",
+      "phoneticUs": "rɪˈzɪliənt",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 有韧性的；能迅速恢复的；有弹性的",
+      "englishDefinition": "able to withstand or recover quickly from difficult conditions",
+      "examples": [
+        {
+          "english": "Distributed local backups make personal study data resilient to server outages.",
+          "chinese": "分布式本地备份使个人学习数据在服务器宕机面前具备高韧性。",
+          "highlightWord": "resilient"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "resilient ecosystem",
+          "meaning": "有韧性的生态系统"
+        }
+      ],
+      "rootsAndAffixes": "re-（回）+ sili（跳）+ -ent → 能反弹回来的 → 有韧性的",
+      "inflections": "名词 resilience | 副词 resiliently",
+      "difficulty": 6,
+      "tags": [
+        "考研",
+        "IELTS",
+        "TOEFL"
+      ]
+    },
+    {
+      "id": "w_threshold",
+      "word": "threshold",
+      "phoneticUk": "ˈθreʃhəʊld",
+      "phoneticUs": "ˈθreʃhoʊld",
+      "partOfSpeech": "n.",
+      "chineseDefinition": "[名] 阈值；门槛；开端",
+      "englishDefinition": "a magnitude or intensity that must be exceeded for a certain reaction",
+      "examples": [
+        {
+          "english": "Reviews are triggered right as recall probability approaches the optimal threshold.",
+          "chinese": "当回忆概率接近最优阈值时，系统触发复习。",
+          "highlightWord": "threshold"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "cross the threshold",
+          "meaning": "跨过门槛"
+        }
+      ],
+      "rootsAndAffixes": "原指门口防止谷物散落的门槛 → 临界点、阈值",
+      "inflections": "复数 thresholds",
+      "difficulty": 5,
+      "tags": [
+        "考研",
+        "IELTS",
+        "TOEFL"
+      ]
+    }
+  ]
+}

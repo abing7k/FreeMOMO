@@ -1,0 +1,244 @@
+{
+  "id": "wb_toefl_core",
+  "name": "托福学术精选词书 (TOEFL)",
+  "category": "TOEFL",
+  "description": "涵盖托福自然科学、人文社科讲座与阅读核心词汇",
+  "author": "FreeMOMO Open Lexicon",
+  "license": "MIT",
+  "sortOrder": 4,
+  "words": [
+    {
+      "id": "w_ephemeral",
+      "word": "ephemeral",
+      "phoneticUk": "ɪˈfemərəl",
+      "phoneticUs": "ɪˈfemərəl",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 短暂的；转瞬即逝的；朝生暮死的",
+      "englishDefinition": "lasting for a very short time",
+      "examples": [
+        {
+          "english": "Cramming creates ephemeral short-term traces that fade overnight.",
+          "chinese": "突击死记硬背只会产生转瞬即逝的短期记忆痕迹。",
+          "highlightWord": "ephemeral"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "ephemeral fame",
+          "meaning": "昙花一现的名声"
+        }
+      ],
+      "rootsAndAffixes": "epi-（在……上）+ hemera（一天）+ -al → 只活一天的 → 短暂的",
+      "inflections": "副词 ephemerally",
+      "difficulty": 8,
+      "tags": [
+        "TOEFL",
+        "GRE"
+      ]
+    },
+    {
+      "id": "w_assimilation",
+      "word": "assimilation",
+      "phoneticUk": "əˌsɪməˈleɪʃn",
+      "phoneticUs": "əˌsɪməˈleɪʃn",
+      "partOfSpeech": "n.",
+      "chineseDefinition": "[名] 同化；吸收；理解融会",
+      "englishDefinition": "the process of taking in and fully understanding information or ideas",
+      "examples": [
+        {
+          "english": "Contextual sentences accelerate the assimilation of nuanced meanings.",
+          "chinese": "语境例句能加速对细微词义的吸收融会。",
+          "highlightWord": "assimilation"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "cultural assimilation",
+          "meaning": "文化同化"
+        }
+      ],
+      "rootsAndAffixes": "as-（向）+ simil（相同）+ -ation → 使变得相同、融入其中",
+      "inflections": "动词 assimilate",
+      "difficulty": 6,
+      "tags": [
+        "TOEFL",
+        "IELTS"
+      ]
+    },
+    {
+      "id": "w_innate",
+      "word": "innate",
+      "phoneticUk": "ɪˈneɪt",
+      "phoneticUs": "ɪˈneɪt",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 天生的；固有的；与生俱来的",
+      "englishDefinition": "inborn; natural",
+      "examples": [
+        {
+          "english": "Humans possess an innate capacity to acquire structured language.",
+          "chinese": "人类拥有习得结构化语言的与生俱来的能力。",
+          "highlightWord": "innate"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "innate curiosity",
+          "meaning": "天生的好奇心"
+        }
+      ],
+      "rootsAndAffixes": "in-（在内部）+ nate（出生）→ 生来就在体内的 → 天生的",
+      "inflections": "副词 innately",
+      "difficulty": 6,
+      "tags": [
+        "TOEFL",
+        "IELTS"
+      ]
+    },
+    {
+      "id": "w_juxtapose",
+      "word": "juxtapose",
+      "phoneticUk": "ˌdʒʌkstəˈpəʊz",
+      "phoneticUs": "ˌdʒʌkstəˈpoʊz",
+      "partOfSpeech": "v.",
+      "chineseDefinition": "[动] 并列；并置（以作对比）",
+      "englishDefinition": "place or deal with close together for contrasting effect",
+      "examples": [
+        {
+          "english": "The chart juxtaposes your personal retention curve with the Ebbinghaus curve.",
+          "chinese": "该图表将你的个人记忆保留曲线与艾宾浩斯曲线并置对比。",
+          "highlightWord": "juxtapose"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "juxtapose two theories",
+          "meaning": "将两种理论并列对照"
+        }
+      ],
+      "rootsAndAffixes": "juxta-（紧挨着）+ pose（放置）→ 放在一起对比",
+      "inflections": "过去式 juxtaposed | 名词 juxtaposition",
+      "difficulty": 8,
+      "tags": [
+        "TOEFL",
+        "GRE"
+      ]
+    },
+    {
+      "id": "w_lucid",
+      "word": "lucid",
+      "phoneticUk": "ˈluːsɪd",
+      "phoneticUs": "ˈluːsɪd",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 清晰易懂的；头脑清醒的；透亮的",
+      "englishDefinition": "expressed clearly; easy to understand",
+      "examples": [
+        {
+          "english": "Good documentation explains complex algorithms in lucid prose.",
+          "chinese": "优秀的文档用清晰易懂的文字阐明复杂算法。",
+          "highlightWord": "lucid"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "lucid explanation",
+          "meaning": "清晰透彻的解释"
+        }
+      ],
+      "rootsAndAffixes": "luc（光、照亮）+ -id → 充满光亮的 → 清晰易懂的",
+      "inflections": "副词 lucidly | 名词 lucidity",
+      "difficulty": 7,
+      "tags": [
+        "TOEFL",
+        "GRE"
+      ]
+    },
+    {
+      "id": "w_obsolete",
+      "word": "obsolete",
+      "phoneticUk": "ˈɒbsəliːt",
+      "phoneticUs": "ˌɑːbsəˈliːt",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 淘汰的；过时的；废弃的",
+      "englishDefinition": "no longer produced or used; out of date",
+      "examples": [
+        {
+          "english": "Adaptive half-life scheduling renders rigid fixed-interval cards obsolete.",
+          "chinese": "自适应半衰期调度使僵化的固定间隔卡片显得过时。",
+          "highlightWord": "obsolete"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "render obsolete",
+          "meaning": "使过时淘汰"
+        }
+      ],
+      "rootsAndAffixes": "ob-（离开）+ solere（习惯使用）→ 不再使用的 → 过时的",
+      "inflections": "名词 obsolescence",
+      "difficulty": 6,
+      "tags": [
+        "TOEFL",
+        "CET-6"
+      ]
+    },
+    {
+      "id": "w_paradigm",
+      "word": "paradigm",
+      "phoneticUk": "ˈpærədaɪm",
+      "phoneticUs": "ˈpærədaɪm",
+      "partOfSpeech": "n.",
+      "chineseDefinition": "[名] 范式；典范；思维模式",
+      "englishDefinition": "a typical example or pattern of something; a model",
+      "examples": [
+        {
+          "english": "Local-first software represents a privacy-respecting architectural paradigm.",
+          "chinese": "本地优先软件代表了一种尊重隐私的架构范式。",
+          "highlightWord": "paradigm"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "paradigm shift",
+          "meaning": "范式转移"
+        }
+      ],
+      "rootsAndAffixes": "para-（在旁）+ deiknynai（展示）→ 示范模板 → 范式",
+      "inflections": "复数 paradigms",
+      "difficulty": 6,
+      "tags": [
+        "TOEFL",
+        "IELTS",
+        "GRE"
+      ]
+    },
+    {
+      "id": "w_rudimentary",
+      "word": "rudimentary",
+      "phoneticUk": "ˌruːdɪˈmentri",
+      "phoneticUs": "ˌruːdɪˈmentri",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 基础的；初步的；未充分发展的",
+      "englishDefinition": "involving or limited to basic principles",
+      "examples": [
+        {
+          "english": "Even rudimentary familiarity grows into mastery through spaced reviews.",
+          "chinese": "即便是初步的熟悉感，也能通过间隔复习成长为精通掌握。",
+          "highlightWord": "rudimentary"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "rudimentary knowledge",
+          "meaning": "初步基础知识"
+        }
+      ],
+      "rootsAndAffixes": "rudiment（基本原理、雏形）+ -ary → 初步基础的",
+      "inflections": "副词 rudimentarily",
+      "difficulty": 7,
+      "tags": [
+        "TOEFL",
+        "GRE"
+      ]
+    }
+  ]
+}

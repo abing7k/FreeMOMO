@@ -1,0 +1,239 @@
+{
+  "id": "wb_gmat_core",
+  "name": "GMAT 商科与经济核心词汇",
+  "category": "GMAT",
+  "description": "涵盖金融、商业分析、法律与管理论证核心术语",
+  "author": "FreeMOMO Open Lexicon",
+  "license": "MIT",
+  "sortOrder": 6,
+  "words": [
+    {
+      "id": "w_amortize",
+      "word": "amortize",
+      "phoneticUk": "əˈmɔːtaɪz",
+      "phoneticUs": "ˈæmərtaɪz",
+      "partOfSpeech": "v.",
+      "chineseDefinition": "[动] 分期偿还；摊销（成本）",
+      "englishDefinition": "gradually write off the initial cost of an asset over a period",
+      "examples": [
+        {
+          "english": "Spaced repetition amortizes memorization effort across optimal intervals.",
+          "chinese": "间隔重复将记忆成本分摊到最优时间间隔上。",
+          "highlightWord": "amortize"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "amortize the cost",
+          "meaning": "摊销成本"
+        }
+      ],
+      "rootsAndAffixes": "a-（使）+ mort（死、终结）+ -ize → 逐步清偿债务 → 摊销",
+      "inflections": "过去式 amortized | 名词 amortization",
+      "difficulty": 7,
+      "tags": [
+        "GMAT"
+      ]
+    },
+    {
+      "id": "w_arbitrage",
+      "word": "arbitrage",
+      "phoneticUk": "ˈɑːbɪtrɑːʒ",
+      "phoneticUs": "ˈɑːrbɪtrɑːʒ",
+      "partOfSpeech": "n. / v.",
+      "chineseDefinition": "[名] 套利；套汇\n[动] 进行套利交易",
+      "englishDefinition": "the simultaneous buying and selling of securities in different markets",
+      "examples": [
+        {
+          "english": "Algorithmic traders exploit fleeting price arbitrage across exchanges.",
+          "chinese": "算法交易员利用跨交易所转瞬即逝的价差进行套利。",
+          "highlightWord": "arbitrage"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "regulatory arbitrage",
+          "meaning": "监管套利"
+        }
+      ],
+      "rootsAndAffixes": "源自法语 arbitrer（仲裁判断不同市场价格）→ 套利",
+      "inflections": "过去式 arbitraged",
+      "difficulty": 7,
+      "tags": [
+        "GMAT"
+      ]
+    },
+    {
+      "id": "w_benchmark",
+      "word": "benchmark",
+      "phoneticUk": "ˈbentʃmɑːk",
+      "phoneticUs": "ˈbentʃmɑːrk",
+      "partOfSpeech": "n. / v.",
+      "chineseDefinition": "[名] 基准；标杆；参照点\n[动] 对标评估",
+      "englishDefinition": "a standard or point of reference against which things may be compared",
+      "examples": [
+        {
+          "english": "We benchmark SSP-MMC against classic half-life and threshold schedulers.",
+          "chinese": "我们将 SSP-MMC 与经典半衰期及阈值调度器进行基准对比。",
+          "highlightWord": "benchmark"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "industry benchmark",
+          "meaning": "行业标杆"
+        }
+      ],
+      "rootsAndAffixes": "bench（工作台）+ mark（测量刻痕）→ 测量基准点",
+      "inflections": "过去式 benchmarked",
+      "difficulty": 5,
+      "tags": [
+        "GMAT",
+        "IELTS"
+      ]
+    },
+    {
+      "id": "w_collateral",
+      "word": "collateral",
+      "phoneticUk": "kəˈlætərəl",
+      "phoneticUs": "kəˈlætərəl",
+      "partOfSpeech": "n. / adj.",
+      "chineseDefinition": "[名] 抵押品；担保物\n[形] 附带的；并行的；旁系的",
+      "englishDefinition": "something pledged as security for repayment of a loan; additional but subordinate",
+      "examples": [
+        {
+          "english": "Reading widely brings the collateral benefit of effortless grammar intuition.",
+          "chinese": "广泛阅读会带来轻松建立语感的附带收益。",
+          "highlightWord": "collateral"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "collateral benefit",
+          "meaning": "附带收益"
+        }
+      ],
+      "rootsAndAffixes": "col-（共同）+ later（边、侧）+ -al → 并排伴随的 → 附带的；担保物",
+      "inflections": "复数 collaterals",
+      "difficulty": 7,
+      "tags": [
+        "GMAT",
+        "GRE"
+      ]
+    },
+    {
+      "id": "w_fiduciary",
+      "word": "fiduciary",
+      "phoneticUk": "fɪˈdjuːʃəri",
+      "phoneticUs": "fɪˈduːʃieri",
+      "partOfSpeech": "adj. / n.",
+      "chineseDefinition": "[形] 受托的；基于信任的\n[名] 受托人",
+      "englishDefinition": "involving trust, especially with regard to the relationship between a trustee and a beneficiary",
+      "examples": [
+        {
+          "english": "Local encryption upholds a strict fiduciary standard over user credentials.",
+          "chinese": "本地加密对用户凭据秉持严格的受托安全标准。",
+          "highlightWord": "fiduciary"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "fiduciary duty",
+          "meaning": "受托信义义务"
+        }
+      ],
+      "rootsAndAffixes": "fiduc（信任）+ -iary → 基于高度信任托付的",
+      "inflections": "复数 fiduciaries",
+      "difficulty": 8,
+      "tags": [
+        "GMAT"
+      ]
+    },
+    {
+      "id": "w_leverage",
+      "word": "leverage",
+      "phoneticUk": "ˈliːvərɪdʒ",
+      "phoneticUs": "ˈlevərɪdʒ",
+      "partOfSpeech": "v. / n.",
+      "chineseDefinition": "[动] 充分利用；借助杠杆撬动\n[名] 杠杆作用；影响力",
+      "englishDefinition": "use borrowed capital or existing resources to maximum advantage",
+      "examples": [
+        {
+          "english": "Learners can leverage WebDAV to synchronize progress across private devices.",
+          "chinese": "学习者可以充分利用 WebDAV 在私有设备间同步进度。",
+          "highlightWord": "leverage"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "leverage existing strengths",
+          "meaning": "善用既有优势"
+        }
+      ],
+      "rootsAndAffixes": "lever（杠杆）+ -age → 发挥杠杆撬动效应",
+      "inflections": "过去式 leveraged",
+      "difficulty": 5,
+      "tags": [
+        "GMAT",
+        "CET-6"
+      ]
+    },
+    {
+      "id": "w_liquidity",
+      "word": "liquidity",
+      "phoneticUk": "lɪˈkwɪdəti",
+      "phoneticUs": "lɪˈkwɪdəti",
+      "partOfSpeech": "n.",
+      "chineseDefinition": "[名] 流动性；变现能力；流动资产",
+      "englishDefinition": "the availability of liquid assets to a market or company",
+      "examples": [
+        {
+          "english": "Central banks monitor market liquidity during periods of volatility.",
+          "chinese": "中央银行在波动时期密切监测市场流动性。",
+          "highlightWord": "liquidity"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "liquidity crunch",
+          "meaning": "流动性紧缩"
+        }
+      ],
+      "rootsAndAffixes": "liquid（流动的）+ -ity → 资产自由流转的能力",
+      "inflections": "形容词 liquid",
+      "difficulty": 6,
+      "tags": [
+        "GMAT"
+      ]
+    },
+    {
+      "id": "w_synergy",
+      "word": "synergy",
+      "phoneticUk": "ˈsɪnədʒi",
+      "phoneticUs": "ˈsɪnərdʒi",
+      "partOfSpeech": "n.",
+      "chineseDefinition": "[名] 协同效应；增效作用",
+      "englishDefinition": "the interaction of elements that when combined produce a total effect greater than the sum",
+      "examples": [
+        {
+          "english": "Combining phonetic audio with bilingual sentences creates strong memory synergy.",
+          "chinese": "将音标朗读与双语例句结合能产生强大的记忆协同效应。",
+          "highlightWord": "synergy"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "achieve synergy",
+          "meaning": "实现协同增效"
+        }
+      ],
+      "rootsAndAffixes": "syn-（共同）+ erg（工作、能量）+ -y → 共同发力倍增效果",
+      "inflections": "形容词 synergistic",
+      "difficulty": 6,
+      "tags": [
+        "GMAT",
+        "IELTS"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,237 @@
+{
+  "id": "wb_gre_core",
+  "name": "GRE 逻辑与高阶核心词汇",
+  "category": "GRE",
+  "description": "精选填空与阅读高频逻辑推理词汇，配词源拆解降低记忆负荷",
+  "author": "FreeMOMO Open Lexicon",
+  "license": "MIT",
+  "sortOrder": 5,
+  "words": [
+    {
+      "id": "w_ameliorate",
+      "word": "ameliorate",
+      "phoneticUk": "əˈmiːliəreɪt",
+      "phoneticUs": "əˈmiːliəreɪt",
+      "partOfSpeech": "v.",
+      "chineseDefinition": "[动] 改善；改良；使变好",
+      "englishDefinition": "make something bad or unsatisfactory better",
+      "examples": [
+        {
+          "english": "Targeted mistake-book drills ameliorate chronic recall lapses.",
+          "chinese": "针对性的生词本强化训练能改善长期的记忆遗忘盲点。",
+          "highlightWord": "ameliorate"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "ameliorate conditions",
+          "meaning": "改善状况"
+        }
+      ],
+      "rootsAndAffixes": "a-（使）+ melior（更好）+ -ate → 使变得更好 → 改善",
+      "inflections": "过去式 ameliorated | 名词 amelioration",
+      "difficulty": 8,
+      "tags": [
+        "GRE"
+      ]
+    },
+    {
+      "id": "w_anomalous",
+      "word": "anomalous",
+      "phoneticUk": "əˈnɒmələs",
+      "phoneticUs": "əˈnɑːmələs",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 反常的；异常的；不规则的",
+      "englishDefinition": "deviating from what is standard, normal, or expected",
+      "examples": [
+        {
+          "english": "The parser flags anomalous rows without aborting the entire import.",
+          "chinese": "解析器会标记异常数据行，而不会中断整批导入。",
+          "highlightWord": "anomalous"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "anomalous result",
+          "meaning": "反常结果"
+        }
+      ],
+      "rootsAndAffixes": "a-（无）+ nom（规则）+ -alous → 不合常规的 → 异常的",
+      "inflections": "名词 anomaly",
+      "difficulty": 8,
+      "tags": [
+        "GRE",
+        "TOEFL"
+      ]
+    },
+    {
+      "id": "w_bolster",
+      "word": "bolster",
+      "phoneticUk": "ˈbəʊlstə(r)",
+      "phoneticUs": "ˈboʊlstər",
+      "partOfSpeech": "v. / n.",
+      "chineseDefinition": "[动] 支持；巩固；增强\n[名] 长枕；垫木",
+      "englishDefinition": "support or strengthen; prop up",
+      "examples": [
+        {
+          "english": "Mnemonic roots bolster semantic connections for abstract words.",
+          "chinese": "词根助记能增强抽象词汇的语义联结。",
+          "highlightWord": "bolster"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "bolster confidence",
+          "meaning": "增强信心"
+        }
+      ],
+      "rootsAndAffixes": "原指支撑头颈的厚垫枕 → 给以有力支撑",
+      "inflections": "过去式 bolstered | 现在分词 bolstering",
+      "difficulty": 7,
+      "tags": [
+        "GRE",
+        "TOEFL"
+      ]
+    },
+    {
+      "id": "w_capricious",
+      "word": "capricious",
+      "phoneticUk": "kəˈprɪʃəs",
+      "phoneticUs": "kəˈprɪʃəs",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 变化无常的；任性的；反复不定的",
+      "englishDefinition": "given to sudden and unaccountable changes of mood or behavior",
+      "examples": [
+        {
+          "english": "Deterministic unit tests eliminate capricious timing failures.",
+          "chinese": "确定性单元测试消除了变化无常的时序故障。",
+          "highlightWord": "capricious"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "capricious weather",
+          "meaning": "变幻莫测的天气"
+        }
+      ],
+      "rootsAndAffixes": "capri（山羊，擅长突然跳跃）+ -cious → 像山羊般突然跳变的",
+      "inflections": "副词 capriciously | 名词 caprice",
+      "difficulty": 9,
+      "tags": [
+        "GRE"
+      ]
+    },
+    {
+      "id": "w_equivocal",
+      "word": "equivocal",
+      "phoneticUk": "ɪˈkwɪvəkl",
+      "phoneticUs": "ɪˈkwɪvəkl",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 模棱两可的；含糊其辞的；可疑的",
+      "englishDefinition": "open to more than one interpretation; ambiguous",
+      "examples": [
+        {
+          "english": "When your recall feels equivocal, tap Vague so the engine schedules a quick reinforcement.",
+          "chinese": "当你的回忆感到模棱两可时，点击“模糊”以便引擎安排快速巩固。",
+          "highlightWord": "equivocal"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "equivocal answer",
+          "meaning": "含糊其辞的回答"
+        }
+      ],
+      "rootsAndAffixes": "equi-（相等）+ voc（声音）+ -al → 两种声音势均力敌 → 模棱两可的",
+      "inflections": "副词 equivocally | 动词 equivocate",
+      "difficulty": 8,
+      "tags": [
+        "GRE"
+      ]
+    },
+    {
+      "id": "w_laconic",
+      "word": "laconic",
+      "phoneticUk": "ləˈkɒnɪk",
+      "phoneticUs": "ləˈkɑːnɪk",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 言简意赅的；简明扼要的",
+      "englishDefinition": "using very few words",
+      "examples": [
+        {
+          "english": "Clean code favors laconic, expressive function signatures.",
+          "chinese": "整洁代码推崇简明扼要且富有表达力的函数签名。",
+          "highlightWord": "laconic"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "laconic reply",
+          "meaning": "简短精炼的回答"
+        }
+      ],
+      "rootsAndAffixes": "源自古希腊斯巴达所在的 Laconia 地区（以说话极简著称）",
+      "inflections": "副词 laconically",
+      "difficulty": 9,
+      "tags": [
+        "GRE"
+      ]
+    },
+    {
+      "id": "w_ostensible",
+      "word": "ostensible",
+      "phoneticUk": "ɒˈstensəbl",
+      "phoneticUs": "ɑːˈstensəbl",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 表面上的；佯装的；宣称的",
+      "englishDefinition": "stated or appearing to be true, but not necessarily so",
+      "examples": [
+        {
+          "english": "Beyond its ostensible simplicity, the card view orchestrates real-time probability updates.",
+          "chinese": "在看似极简的表面之下，单词卡视图协调着实时的概率更新。",
+          "highlightWord": "ostensible"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "ostensible reason",
+          "meaning": "表面原因"
+        }
+      ],
+      "rootsAndAffixes": "ostens（展示出来）+ -ible → 摆在门面给人看的 → 表面上的",
+      "inflections": "副词 ostensibly",
+      "difficulty": 8,
+      "tags": [
+        "GRE"
+      ]
+    },
+    {
+      "id": "w_recalcitrant",
+      "word": "recalcitrant",
+      "phoneticUk": "rɪˈkælsɪtrənt",
+      "phoneticUs": "rɪˈkælsɪtrənt",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 顽抗的；难驾驭的；拒不服从的",
+      "englishDefinition": "having an obstinately uncooperative attitude; difficult to manage",
+      "examples": [
+        {
+          "english": "Recalcitrant vocabulary items are automatically routed to the Mistake Book.",
+          "chinese": "顽固难记的词汇条目会被自动归入生词本。",
+          "highlightWord": "recalcitrant"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "recalcitrant problem",
+          "meaning": "棘手难解的问题"
+        }
+      ],
+      "rootsAndAffixes": "re-（向后）+ calcitr（用脚后跟踢）+ -ant → 尥蹶子抗拒的 → 顽固难驯的",
+      "inflections": "名词 recalcitrance",
+      "difficulty": 9,
+      "tags": [
+        "GRE"
+      ]
+    }
+  ]
+}

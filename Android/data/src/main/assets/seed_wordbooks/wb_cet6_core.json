@@ -1,0 +1,309 @@
+{
+  "id": "wb_cet6_core",
+  "name": "大学英语六级进阶词书 (CET-6)",
+  "category": "CET6",
+  "description": "覆盖六级阅读与写作核心高分学术词，强化近义辨析与语境搭配",
+  "author": "FreeMOMO Open Lexicon",
+  "license": "MIT",
+  "sortOrder": 1,
+  "words": [
+    {
+      "id": "w_alleviate",
+      "word": "alleviate",
+      "phoneticUk": "əˈliːvieɪt",
+      "phoneticUs": "əˈliːvieɪt",
+      "partOfSpeech": "v.",
+      "chineseDefinition": "[动] 减轻；缓和；缓解",
+      "englishDefinition": "make suffering, deficiency, or a problem less severe",
+      "examples": [
+        {
+          "english": "Distributed practice can alleviate pre-exam anxiety.",
+          "chinese": "分散练习能够缓解考前焦虑。",
+          "highlightWord": "alleviate"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "alleviate symptoms",
+          "meaning": "缓解症状"
+        }
+      ],
+      "rootsAndAffixes": "al-（加强）+ levi（轻）+ -ate → 使变轻 → 缓解",
+      "inflections": "过去式 alleviated | 名词 alleviation",
+      "difficulty": 6,
+      "tags": [
+        "CET-6",
+        "IELTS",
+        "TOEFL"
+      ]
+    },
+    {
+      "id": "w_consolidate",
+      "word": "consolidate",
+      "phoneticUk": "kənˈsɒlɪdeɪt",
+      "phoneticUs": "kənˈsɑːlɪdeɪt",
+      "partOfSpeech": "v.",
+      "chineseDefinition": "[动] 巩固；加强；合并",
+      "englishDefinition": "make physically stronger or more solid; combine into a single unit",
+      "examples": [
+        {
+          "english": "Sleep helps the hippocampus consolidate newly learned vocabulary.",
+          "chinese": "睡眠帮助海马体巩固新学的词汇。",
+          "highlightWord": "consolidate"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "consolidate power",
+          "meaning": "巩固实力"
+        }
+      ],
+      "rootsAndAffixes": "con-（共同）+ solid（坚固）+ -ate → 使坚固 → 巩固",
+      "inflections": "过去式 consolidated | 名词 consolidation",
+      "difficulty": 6,
+      "tags": [
+        "CET-6",
+        "考研",
+        "GMAT"
+      ]
+    },
+    {
+      "id": "w_deteriorate",
+      "word": "deteriorate",
+      "phoneticUk": "dɪˈtɪəriəreɪt",
+      "phoneticUs": "dɪˈtɪriəreɪt",
+      "partOfSpeech": "v.",
+      "chineseDefinition": "[动] 恶化；变坏；退化",
+      "englishDefinition": "become progressively worse",
+      "examples": [
+        {
+          "english": "Without periodic review, recall accuracy will rapidly deteriorate.",
+          "chinese": "若缺乏周期性复习，回忆准确率将迅速退化。",
+          "highlightWord": "deteriorate"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "deteriorate into",
+          "meaning": "恶化为……"
+        }
+      ],
+      "rootsAndAffixes": "de-（向下）+ terior（更差）+ -ate → 变得更糟 → 恶化",
+      "inflections": "过去式 deteriorated | 名词 deterioration",
+      "difficulty": 6,
+      "tags": [
+        "CET-6",
+        "IELTS"
+      ]
+    },
+    {
+      "id": "w_elicit",
+      "word": "elicit",
+      "phoneticUk": "ɪˈlɪsɪt",
+      "phoneticUs": "ɪˈlɪsɪt",
+      "partOfSpeech": "v.",
+      "chineseDefinition": "[动] 引出；诱出；探出（事实或反应）",
+      "englishDefinition": "evoke or draw out a response, answer, or fact from someone",
+      "examples": [
+        {
+          "english": "Flashcards are designed to elicit active retrieval rather than recognition.",
+          "chinese": "闪卡旨在引出主动提取，而非单纯再认。",
+          "highlightWord": "elicit"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "elicit a response",
+          "meaning": "引出回应"
+        }
+      ],
+      "rootsAndAffixes": "e-（向外）+ licit（引诱）→ 引出来 → 诱出",
+      "inflections": "过去式 elicited | 现在分词 eliciting",
+      "difficulty": 7,
+      "tags": [
+        "CET-6",
+        "TOEFL",
+        "GRE"
+      ]
+    },
+    {
+      "id": "w_empirical",
+      "word": "empirical",
+      "phoneticUk": "ɪmˈpɪrɪkl",
+      "phoneticUs": "ɪmˈpɪrɪkl",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 实证的；经验主义的；以实验为依据的",
+      "englishDefinition": "based on observation or experience rather than pure logic",
+      "examples": [
+        {
+          "english": "The scheduling model was validated on empirical review logs.",
+          "chinese": "该调度模型已在实证复习日志上完成验证。",
+          "highlightWord": "empirical"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "empirical evidence",
+          "meaning": "实证证据"
+        }
+      ],
+      "rootsAndAffixes": "empiric（经验主义者）+ -al → 基于观察实验的",
+      "inflections": "副词 empirically",
+      "difficulty": 6,
+      "tags": [
+        "CET-6",
+        "考研",
+        "GRE"
+      ]
+    },
+    {
+      "id": "w_fluctuate",
+      "word": "fluctuate",
+      "phoneticUk": "ˈflʌktʃueɪt",
+      "phoneticUs": "ˈflʌktʃueɪt",
+      "partOfSpeech": "v.",
+      "chineseDefinition": "[动] 波动；起伏；动摇",
+      "englishDefinition": "rise and fall irregularly in number or amount",
+      "examples": [
+        {
+          "english": "Daily study workload may fluctuate depending on due reviews.",
+          "chinese": "每日学习负荷可能随到期复习量而波动。",
+          "highlightWord": "fluctuate"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "fluctuate wildly",
+          "meaning": "剧烈波动"
+        }
+      ],
+      "rootsAndAffixes": "fluctu（波浪）+ -ate → 像波浪起伏 → 波动",
+      "inflections": "过去式 fluctuated | 名词 fluctuation",
+      "difficulty": 5,
+      "tags": [
+        "CET-6",
+        "IELTS",
+        "GMAT"
+      ]
+    },
+    {
+      "id": "w_incentive",
+      "word": "incentive",
+      "phoneticUk": "ɪnˈsentɪv",
+      "phoneticUs": "ɪnˈsentɪv",
+      "partOfSpeech": "n. / adj.",
+      "chineseDefinition": "[名] 激励；刺激；诱因\n[形] 鼓励性质的",
+      "englishDefinition": "a thing that motivates or encourages one to do something",
+      "examples": [
+        {
+          "english": "Seeing your forgetting curve flatten is a strong intrinsic incentive.",
+          "chinese": "看到自己的遗忘曲线趋于平缓是一种强大的内在激励。",
+          "highlightWord": "incentive"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "financial incentive",
+          "meaning": "经济激励"
+        }
+      ],
+      "rootsAndAffixes": "in-（向内）+ cent（唱歌、吹奏）+ -ive → 吹响号角鼓舞 → 激励",
+      "inflections": "复数 incentives",
+      "difficulty": 5,
+      "tags": [
+        "CET-6",
+        "考研",
+        "GMAT"
+      ]
+    },
+    {
+      "id": "w_mitigate",
+      "word": "mitigate",
+      "phoneticUk": "ˈmɪtɪɡeɪt",
+      "phoneticUs": "ˈmɪtɪɡeɪt",
+      "partOfSpeech": "v.",
+      "chineseDefinition": "[动] 减轻；缓和；降低（风险）",
+      "englishDefinition": "make less severe, serious, or painful",
+      "examples": [
+        {
+          "english": "Incremental backups mitigate the risk of accidental data loss.",
+          "chinese": "增量备份可降低意外数据丢失的风险。",
+          "highlightWord": "mitigate"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "mitigate risks",
+          "meaning": "降低风险"
+        }
+      ],
+      "rootsAndAffixes": "miti（温和、软）+ -gate（使……）→ 使变温和 → 缓和",
+      "inflections": "过去式 mitigated | 名词 mitigation",
+      "difficulty": 6,
+      "tags": [
+        "CET-6",
+        "IELTS",
+        "GRE"
+      ]
+    },
+    {
+      "id": "w_paradox",
+      "word": "paradox",
+      "phoneticUk": "ˈpærədɒks",
+      "phoneticUs": "ˈpærədɑːks",
+      "partOfSpeech": "n.",
+      "chineseDefinition": "[名] 悖论；自相矛盾的人或事；似非而是的隽语",
+      "englishDefinition": "a seemingly absurd or self-contradictory statement that may prove true",
+      "examples": [
+        {
+          "english": "Desirable difficulty seems like a paradox: harder recall builds stronger memory.",
+          "chinese": "合意困难看似悖论：更费力的提取反而铸就更牢固的记忆。",
+          "highlightWord": "paradox"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "apparent paradox",
+          "meaning": "表面上的悖论"
+        }
+      ],
+      "rootsAndAffixes": "para-（超出、违背）+ dox（观点）→ 违背直觉的观点 → 悖论",
+      "inflections": "形容词 paradoxical",
+      "difficulty": 6,
+      "tags": [
+        "CET-6",
+        "考研",
+        "TOEFL"
+      ]
+    },
+    {
+      "id": "w_scrutinize",
+      "word": "scrutinize",
+      "phoneticUk": "ˈskruːtənaɪz",
+      "phoneticUs": "ˈskruːtənaɪz",
+      "partOfSpeech": "v.",
+      "chineseDefinition": "[动] 仔细检查；细致审查",
+      "englishDefinition": "examine or inspect closely and thoroughly",
+      "examples": [
+        {
+          "english": "Auditors scrutinize every cryptographic checksum before restoring archives.",
+          "chinese": "审计程序在恢复归档前会仔细核查每一项密码学校验和。",
+          "highlightWord": "scrutinize"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "scrutinize the data",
+          "meaning": "仔细核查数据"
+        }
+      ],
+      "rootsAndAffixes": "scrutini（翻找细查）+ -ize → 彻底审查",
+      "inflections": "过去式 scrutinized | 名词 scrutiny",
+      "difficulty": 7,
+      "tags": [
+        "CET-6",
+        "GRE"
+      ]
+    }
+  ]
+}

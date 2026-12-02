@@ -1,0 +1,245 @@
+{
+  "id": "wb_ielts_core",
+  "name": "雅思学术核心词汇 (IELTS)",
+  "category": "IELTS",
+  "description": "聚焦雅思听说读写四科高频学术场景词汇与地道同义替换",
+  "author": "FreeMOMO Open Lexicon",
+  "license": "MIT",
+  "sortOrder": 3,
+  "words": [
+    {
+      "id": "w_ubiquitous",
+      "word": "ubiquitous",
+      "phoneticUk": "juːˈbɪkwɪtəs",
+      "phoneticUs": "juːˈbɪkwɪtəs",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 无处不在的；普遍存在的",
+      "englishDefinition": "present, appearing, or found everywhere",
+      "examples": [
+        {
+          "english": "Mobile devices have made self-paced learning ubiquitous.",
+          "chinese": "移动设备让自主节奏学习变得无处不在。",
+          "highlightWord": "ubiquitous"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "ubiquitous computing",
+          "meaning": "普适计算"
+        }
+      ],
+      "rootsAndAffixes": "ubique（到处）+ -ous → 无所不在的",
+      "inflections": "名词 ubiquity | 副词 ubiquitously",
+      "difficulty": 7,
+      "tags": [
+        "IELTS",
+        "TOEFL",
+        "GRE"
+      ]
+    },
+    {
+      "id": "w_sustainable",
+      "word": "sustainable",
+      "phoneticUk": "səˈsteɪnəbl",
+      "phoneticUs": "səˈsteɪnəbl",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 可持续的；能长期维持的",
+      "englishDefinition": "able to be maintained at a certain rate or level",
+      "examples": [
+        {
+          "english": "Setting a realistic daily word goal keeps your study habit sustainable.",
+          "chinese": "设定切合实际的每日词量目标能让学习习惯可持续维持。",
+          "highlightWord": "sustainable"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "sustainable pace",
+          "meaning": "可持续的节奏"
+        }
+      ],
+      "rootsAndAffixes": "sus-（在下面）+ tain（握持、支撑）+ -able → 能持续支撑的",
+      "inflections": "名词 sustainability",
+      "difficulty": 4,
+      "tags": [
+        "IELTS",
+        "CET-6"
+      ]
+    },
+    {
+      "id": "w_proliferate",
+      "word": "proliferate",
+      "phoneticUk": "prəˈlɪfəreɪt",
+      "phoneticUs": "prəˈlɪfəreɪt",
+      "partOfSpeech": "v.",
+      "chineseDefinition": "[动] 激增；迅速繁殖；扩散",
+      "englishDefinition": "increase rapidly in numbers; multiply",
+      "examples": [
+        {
+          "english": "Open educational datasets continue to proliferate across disciplines.",
+          "chinese": "开放教育数据集正在各学科间迅速增长。",
+          "highlightWord": "proliferate"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "proliferate rapidly",
+          "meaning": "迅速激增"
+        }
+      ],
+      "rootsAndAffixes": "proli（后代）+ fer（带来、产生）+ -ate → 大量繁衍 → 激增",
+      "inflections": "过去式 proliferated | 名词 proliferation",
+      "difficulty": 7,
+      "tags": [
+        "IELTS",
+        "TOEFL",
+        "GRE"
+      ]
+    },
+    {
+      "id": "w_meticulous",
+      "word": "meticulous",
+      "phoneticUk": "məˈtɪkjələs",
+      "phoneticUs": "məˈtɪkjələs",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 一丝不苟的；极其细致的",
+      "englishDefinition": "showing great attention to detail; very careful and precise",
+      "examples": [
+        {
+          "english": "Meticulous schema validation prevents corrupted vocabulary imports.",
+          "chinese": "一丝不苟的数据结构校验可防止损坏的词库导入。",
+          "highlightWord": "meticulous"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "meticulous attention",
+          "meaning": "极致入微的关注"
+        }
+      ],
+      "rootsAndAffixes": "metus（敬畏、谨慎）+ -culous → 小心翼翼、极度严谨的",
+      "inflections": "副词 meticulously",
+      "difficulty": 7,
+      "tags": [
+        "IELTS",
+        "GRE"
+      ]
+    },
+    {
+      "id": "w_corroborate",
+      "word": "corroborate",
+      "phoneticUk": "kəˈrɒbəreɪt",
+      "phoneticUs": "kəˈrɑːbəreɪt",
+      "partOfSpeech": "v.",
+      "chineseDefinition": "[动] 证实；确证；提供佐证",
+      "englishDefinition": "confirm or give support to a statement, theory, or finding",
+      "examples": [
+        {
+          "english": "Cross-platform SQLite schemas corroborate our reverse engineering findings.",
+          "chinese": "跨平台 SQLite 表结构确证了我们的逆向分析结论。",
+          "highlightWord": "corroborate"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "corroborate the claim",
+          "meaning": "证实该论断"
+        }
+      ],
+      "rootsAndAffixes": "cor-（加强）+ robor（橡木、力量）+ -ate → 增强说服力 → 确证",
+      "inflections": "过去式 corroborated | 名词 corroboration",
+      "difficulty": 8,
+      "tags": [
+        "IELTS",
+        "GRE"
+      ]
+    },
+    {
+      "id": "w_catalyst",
+      "word": "catalyst",
+      "phoneticUk": "ˈkætəlɪst",
+      "phoneticUs": "ˈkætəlɪst",
+      "partOfSpeech": "n.",
+      "chineseDefinition": "[名] 催化剂；促进因素；引发剂",
+      "englishDefinition": "a substance that increases reaction rate; a person or thing that precipitates an event",
+      "examples": [
+        {
+          "english": "Curiosity acts as a powerful catalyst for long-term retention.",
+          "chinese": "好奇心是长期记忆保留的强大催化剂。",
+          "highlightWord": "catalyst"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "act as a catalyst",
+          "meaning": "充当催化剂"
+        }
+      ],
+      "rootsAndAffixes": "cata-（向下、彻底）+ lys（松开、分解）→ 加速反应之物",
+      "inflections": "复数 catalysts",
+      "difficulty": 6,
+      "tags": [
+        "IELTS",
+        "TOEFL"
+      ]
+    },
+    {
+      "id": "w_autonomous",
+      "word": "autonomous",
+      "phoneticUk": "ɔːˈtɒnəməs",
+      "phoneticUs": "ɔːˈtɑːnəməs",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 自治的；自主的；独立运行的",
+      "englishDefinition": "having the freedom to govern itself or control its own affairs",
+      "examples": [
+        {
+          "english": "An autonomous offline app never stops working when servers shut down.",
+          "chinese": "独立自治的离线应用绝不会因服务器停运而失效。",
+          "highlightWord": "autonomous"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "autonomous learner",
+          "meaning": "自主学习者"
+        }
+      ],
+      "rootsAndAffixes": "auto-（自己）+ nom（法则、管理）+ -ous → 自我管理的 → 自治的",
+      "inflections": "名词 autonomy",
+      "difficulty": 6,
+      "tags": [
+        "IELTS",
+        "TOEFL"
+      ]
+    },
+    {
+      "id": "w_versatile",
+      "word": "versatile",
+      "phoneticUk": "ˈvɜːsətaɪl",
+      "phoneticUs": "ˈvɜːrsətl",
+      "partOfSpeech": "adj.",
+      "chineseDefinition": "[形] 多才多艺的；多功能的；通用的",
+      "englishDefinition": "able to adapt or be adapted to many different functions or activities",
+      "examples": [
+        {
+          "english": "The importer is versatile enough to handle CSV, JSON, TXT, and ZIP.",
+          "chinese": "该导入器功能通用，足以处理 CSV、JSON、TXT 与 ZIP 格式。",
+          "highlightWord": "versatile"
+        }
+      ],
+      "phrases": [
+        {
+          "phrase": "versatile tool",
+          "meaning": "多功能工具"
+        }
+      ],
+      "rootsAndAffixes": "vers（转动）+ -atile → 能灵活转向多种用途的 → 多功能的",
+      "inflections": "名词 versatility",
+      "difficulty": 5,
+      "tags": [
+        "IELTS",
+        "CET-6"
+      ]
+    }
+  ]
+}
