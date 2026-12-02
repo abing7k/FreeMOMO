@@ -79,7 +79,7 @@ fun StatisticsScreen(viewModel: StatisticsViewModel) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.surface)
             .testTag("statistics_screen")
     ) {
         TabRow(selectedTabIndex = selectedTab) {
@@ -121,14 +121,33 @@ private fun ForgettingCurveSubTab(bundle: StatisticsBundle) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(340.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top
                     ) {
-                        val leftPad = 36.dp.toPx()
+                        Column(
+                            modifier = Modifier
+                                .width(40.dp)
+                                .height(340.dp)
+                                .padding(top = 12.dp, bottom = 24.dp),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                            horizontalAlignment = Alignment.End
+                        ) {
+                            for (step in 10 downTo 0) {
+                                Text(
+                                    text = "${step * 10}%",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Canvas(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(340.dp)
+                        ) {
                         val bottomPad = 24.dp.toPx()
-                        val chartW = size.width - leftPad - 12.dp.toPx()
+                        val chartW = size.width - 12.dp.toPx()
                         val chartH = size.height - bottomPad - 12.dp.toPx()
                         val topPad = 12.dp.toPx()
 
@@ -137,8 +156,8 @@ private fun ForgettingCurveSubTab(bundle: StatisticsBundle) {
                             val y = topPad + chartH * (1f - step / 10f)
                             drawLine(
                                 color = gridColor,
-                                start = Offset(leftPad, y),
-                                end = Offset(leftPad + chartW, y),
+                                start = Offset(0f, y),
+                                end = Offset(chartW, y),
                                 strokeWidth = 1.dp.toPx()
                             )
                         }
@@ -147,13 +166,13 @@ private fun ForgettingCurveSubTab(bundle: StatisticsBundle) {
                             if (points.size < 2) return
                             val path = Path()
                             points.forEachIndexed { idx, v ->
-                                val x = leftPad + chartW * (idx.toFloat() / (points.size - 1).toFloat())
+                                val x = chartW * (idx.toFloat() / (points.size - 1).toFloat())
                                 val y = topPad + chartH * (1f - v.toFloat().coerceIn(0f, 1f))
                                 if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
                             }
                             drawPath(path = path, color = color, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
                             points.forEachIndexed { idx, v ->
-                                val x = leftPad + chartW * (idx.toFloat() / (points.size - 1).toFloat())
+                                val x = chartW * (idx.toFloat() / (points.size - 1).toFloat())
                                 val y = topPad + chartH * (1f - v.toFloat().coerceIn(0f, 1f))
                                 drawCircle(color = color, radius = 4.dp.toPx(), center = Offset(x, y))
                             }
@@ -161,10 +180,11 @@ private fun ForgettingCurveSubTab(bundle: StatisticsBundle) {
 
                         plotCurve(bundle.ebbinghausCurve, ebbColor)
                         plotCurve(bundle.userForgettingCurve, userColor)
+                        }
                     }
 
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 32.dp),
+                        modifier = Modifier.fillMaxWidth().padding(start = 40.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         listOf("今天", "明天", "后天", "3天后", "5天后", "7天后", "10天后").forEachIndexed { idx, lbl ->
@@ -209,6 +229,7 @@ private fun ForgettingCurveSubTab(bundle: StatisticsBundle) {
 @Composable
 private fun DailyOverviewSubTab(bundle: StatisticsBundle) {
     val extColors = LocalFreeMomoColors.current
+    val gridColor = MaterialTheme.colorScheme.surfaceVariant
     var showNewVsReview by rememberSaveable { mutableStateOf(false) }
     val timeline = bundle.dailyTimeline
     val todayPoint: DailyStatPoint? = timeline.firstOrNull { it.isToday }
@@ -252,14 +273,44 @@ private fun DailyOverviewSubTab(bundle: StatisticsBundle) {
                         } ?: 10
                     )
 
-                    Canvas(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(280.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top
                     ) {
+                        Column(
+                            modifier = Modifier
+                                .width(32.dp)
+                                .height(280.dp)
+                                .padding(bottom = 16.dp),
+                            verticalArrangement = Arrangement.SpaceBetween,
+                            horizontalAlignment = Alignment.End
+                        ) {
+                            for (step in 5 downTo 0) {
+                                Text(
+                                    text = (maxTotal * step / 5).toString(),
+                                    fontSize = 10.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        Canvas(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(280.dp)
+                        ) {
                         val barSlot = size.width / timeline.size.coerceAtLeast(1)
                         val barW = barSlot * 0.56f
                         val chartH = size.height - 16.dp.toPx()
+
+                        for (step in 0..5) {
+                            val y = chartH * (1f - step / 5f)
+                            drawLine(
+                                color = gridColor,
+                                start = Offset(0f, y),
+                                end = Offset(size.width, y),
+                                strokeWidth = 1.dp.toPx()
+                            )
+                        }
 
                         timeline.forEachIndexed { idx, pt ->
                             val xLeft = idx * barSlot + (barSlot - barW) / 2f
@@ -290,10 +341,11 @@ private fun DailyOverviewSubTab(bundle: StatisticsBundle) {
                                 drawSegment(pt.scheduledFutureDueCount, Color(0xFFD5DCE0))
                             }
                         }
+                        }
                     }
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().padding(start = 32.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         timeline.forEach { pt ->

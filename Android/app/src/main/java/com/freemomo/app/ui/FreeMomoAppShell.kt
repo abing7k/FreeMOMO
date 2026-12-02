@@ -168,7 +168,12 @@ fun FreeMomoAppShell() {
                                 BadgedBox(
                                     badge = {
                                         if (unlearnedBadge > 0) {
-                                            Badge { Text("$unlearnedBadge") }
+                                            Badge(
+                                                containerColor = Color(0xFFD9544D),
+                                                contentColor = Color.White
+                                            ) {
+                                                Text("$unlearnedBadge")
+                                            }
                                         }
                                     }
                                 ) {
