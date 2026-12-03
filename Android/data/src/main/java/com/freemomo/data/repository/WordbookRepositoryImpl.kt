@@ -111,16 +111,15 @@ class WordbookRepositoryImpl @Inject constructor(
 
     override suspend fun selectNewWords(bookId: String, wordIds: Set<String>): Int =
         database.withTransaction {
+            requireActiveBook(bookId, settingsRepository.getSettings().activeWordbookId)
             val eligible = wordbookDao.getUnselectedWordIds(bookId).toHashSet()
-            val selected = wordIds.filter { it in eligible }
-            wordbookDao.addSelections(selected.map(::SelectedWordEntity))
-            if (selected.isNotEmpty()) settingsRepository.updateSettings { it.copy(activeWordbookId = bookId) }
-            selected.size
+            addSelections(wordIds.filter { it in eligible })
         }
 
     override suspend fun autoSelectNewWords(bookId: String, now: Instant): Int =
         database.withTransaction {
             val settings = settingsRepository.getSettings()
+            requireActiveBook(bookId, settings.activeWordbookId)
             val day = StudyDayCalculator.logicalDate(now, settings.dayRolloverHour)
             val stats = database.studyRecordDao().getDailyStatistics(day.toString())
             val due = memoryDao.getDueMemoryStates(StudyDayCalculator.endOfStudyDay(day, settings.dayRolloverHour).toEpochMilli()).size
@@ -130,9 +129,19 @@ class WordbookRepositoryImpl @Inject constructor(
                 stats?.newWordsCount ?: 0, stats?.reviewWordsCount ?: 0, scheduledReviews, wordbookDao.countPendingWords()
             )
             val eligible = wordbookDao.getUnselectedWordIds(bookId)
-            val selected = (if (settings.randomAutoSelection) eligible.shuffled() else eligible).take(slots)
-            selectNewWords(bookId, selected.toSet())
+            addSelections((if (settings.randomAutoSelection) eligible.shuffled() else eligible).take(slots))
         }
+
+    private suspend fun requireActiveBook(bookId: String, activeBookId: String) {
+        require(bookId == activeBookId && wordbookDao.getWordbookById(bookId) != null) {
+            "请先在词书菜单选择「学此词书」"
+        }
+    }
+
+    private suspend fun addSelections(wordIds: List<String>): Int {
+        wordbookDao.addSelections(wordIds.map(::SelectedWordEntity))
+        return wordIds.size
+    }
 
     override suspend fun deselectNewWord(wordId: String) {
         database.withTransaction {

@@ -77,7 +77,7 @@ class StudyAndStatisticsIntegrationTest {
     }
 
     @Test
-    fun bookSelection_preservesGlobalPlanAndOrder_andAutoSelectionFillsOnlyAvailableSlots() = runTest {
+    fun bookSelection_requiresActiveBookAndPreservesGlobalPlanAndOrder() = runTest {
         val first = wordbookRepo.createCustomWordbook("第一本", "")
         val second = wordbookRepo.createCustomWordbook("第二本", "")
         val time = Instant.parse("2026-12-03T14:10:00Z")
@@ -89,10 +89,15 @@ class StudyAndStatisticsIntegrationTest {
         // Browsing a book never switches the active book.
         assertEquals(3, wordbookRepo.observeWordChoices(second).first().size)
         assertEquals(first, settingsRepo.getSettings().activeWordbookId)
+        assertTrue(runCatching { wordbookRepo.selectNewWords(second, setOf("desk")) }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { wordbookRepo.autoSelectNewWords(second, time) }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(studyAndStatsRepo.buildStudySessionQueue(now = time).isEmpty())
+        assertEquals(first, settingsRepo.getSettings().activeWordbookId)
         assertEquals(2, wordbookRepo.selectNewWords(first, linkedSetOf("chair", "apple")))
         assertTrue(wordbookRepo.observeWordChoices(second).first().single { it.wordId == "apple" }.isSelected)
 
         settingsRepo.updateSettings { it.copy(activeWordbookId = second) }
+        assertTrue(runCatching { wordbookRepo.selectNewWords(first, setOf("bear")) }.exceptionOrNull() is IllegalArgumentException)
         assertEquals(1, wordbookRepo.autoSelectNewWords(second, time))
         assertEquals(0, wordbookRepo.autoSelectNewWords(second, time))
         assertEquals(
@@ -112,8 +117,8 @@ class StudyAndStatisticsIntegrationTest {
     fun vagueCompletion_requiresReappearanceAndPreservesFirstFeedback() = runTest {
         val bookId = wordbookRepo.createCustomWordbook("复习测试", "")
         wordbookRepo.saveCustomWord(VocabularyWord("w_word", "word", chineseDefinition = "单词"), bookId)
+        settingsRepo.updateSettings { it.copy(activeWordbookId = bookId, allowVagueCompletion = true) }
         wordbookRepo.selectNewWords(bookId, setOf("w_word"))
-        settingsRepo.updateSettings { it.copy(allowVagueCompletion = true) }
         val time = Instant.parse("2026-12-03T14:10:00Z")
         val first = studyAndStatsRepo.buildStudySessionQueue(now = time).single()
         val repeated = requireNotNull(studyAndStatsRepo.submitCardFeedback(first, ReviewRating.VAGUE, 400, 800, time))

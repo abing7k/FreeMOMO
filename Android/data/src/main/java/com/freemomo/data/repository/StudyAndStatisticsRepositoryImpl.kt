@@ -113,7 +113,7 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
             val allowedReviews = if (settings.unlimitedDailyReviews) dueCount else
                 dueCount.coerceAtMost((settings.maxDailyReviews - reviewedToday).coerceAtLeast(0))
             val newSlots = settings.unfilledNewWordSlots(studiedNewToday, reviewedToday, allowedReviews, pending)
-                .coerceAtMost(activeBook?.unselectedWords ?: 0)
+                .coerceAtMost(activeBook?.takeIf { it.id == settings.activeWordbookId }?.unselectedWords ?: 0)
 
             val (currentStreak, maxStreak, totalCheckIn) = computeStreaks(allDaily, todayDate)
             val totalStudyMs = allDaily.sumOf { it.totalStudyDurationMs }
