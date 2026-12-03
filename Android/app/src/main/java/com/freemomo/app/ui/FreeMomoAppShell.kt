@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -221,7 +222,7 @@ fun FreeMomoAppShell() {
                 NavHost(
                     navController = navController,
                     startDestination = FreeMomoRoutes.TAB_STUDY,
-                    modifier = Modifier.padding(innerPadding)
+                    modifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
                 ) {
                 composable(FreeMomoRoutes.TAB_STUDY) {
                     StudyTabRootScreen(

@@ -29,7 +29,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,16 +51,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.freemomo.app.BuildConfig
 import com.freemomo.app.viewmodel.ProfileAndDataViewModel
 import com.freemomo.domain.model.AppThemeMode
 import com.freemomo.domain.model.StudyMode
+import com.freemomo.ui.components.ChoiceRow
 import com.freemomo.ui.components.MetricPillBadge
 import com.freemomo.ui.components.formatDurationMinutes
 import java.text.SimpleDateFormat
@@ -92,31 +93,13 @@ fun ProfileAndSettingsScreen(
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text("FreeMOMO 本地学习者", style = MaterialTheme.typography.headlineSmall)
-                            Text(
-                                text = "无需注册登录 · 词量上限：无限制 ∞",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        Surface(
-                            color = Color(0xFFF6C431),
-                            shape = RoundedCornerShape(6.dp)
-                        ) {
-                            Text(
-                                text = "LOCAL V1.0",
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("FreeMOMO 本地学习者", style = MaterialTheme.typography.headlineSmall)
+                        Text(
+                            text = "无需注册登录 · 词量上限：无限制 ∞",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
 
                     Surface(
@@ -127,11 +110,11 @@ fun ProfileAndSettingsScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(vertical = 14.dp),
-                            horizontalArrangement = Arrangement.SpaceEvenly
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            ProfileStatCol("${overview?.currentStreakDays ?: 0}/${overview?.maxStreakDays ?: 0}", "连续打卡/最大连击")
-                            ProfileStatCol("${overview?.totalCheckInDays ?: 0}", "累计学习天数")
-                            ProfileStatCol(formatDurationMinutes(overview?.totalCumulativeStudyMs ?: 0L), "累计学习时长")
+                            ProfileStatCol("${overview?.currentStreakDays ?: 0}/${overview?.maxStreakDays ?: 0}", "连续 / 最长", Modifier.weight(1f))
+                            ProfileStatCol("${overview?.totalCheckInDays ?: 0}", "学习天数", Modifier.weight(1f))
+                            ProfileStatCol(formatDurationMinutes(overview?.totalCumulativeStudyMs ?: 0L), "学习时长", Modifier.weight(1f))
                         }
                     }
                 }
@@ -188,92 +171,49 @@ fun ProfileAndSettingsScreen(
                 ) {
                     Text("外观与学习偏好设置", style = MaterialTheme.typography.titleMedium)
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("外观主题", style = MaterialTheme.typography.bodyLarge)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            AppThemeMode.entries.forEach { mode ->
-                                FilterChip(
-                                    selected = settings.themeMode == mode,
-                                    onClick = { viewModel.setThemeMode(mode) },
-                                    label = { Text(mode.label) }
-                                )
-                            }
-                        }
+                    PreferenceGroup("外观主题") {
+                        ChoiceRow(AppThemeMode.entries, settings.themeMode, { it.label }, viewModel::setThemeMode)
+                    }
+                    PreferenceGroup("默认记忆模式") {
+                        ChoiceRow(StudyMode.entries, settings.studyMode, { it.label }, viewModel::setStudyMode)
+                    }
+                    PreferenceGroup("默认发音口音") {
+                        ChoiceRow(
+                            options = listOf(false, true),
+                            selectedOption = settings.preferUsPronunciation,
+                            label = { if (it) "美音 US" else "英音 UK" },
+                            onSelect = viewModel::setAccentUs
+                        )
                     }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("默认记忆模式", style = MaterialTheme.typography.bodyLarge)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            StudyMode.entries.forEach { mode ->
-                                FilterChip(
-                                    selected = settings.studyMode == mode,
-                                    onClick = { viewModel.setStudyMode(mode) },
-                                    label = { Text(mode.label) }
-                                )
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("默认发音口音", style = MaterialTheme.typography.bodyLarge)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FilterChip(
-                                selected = !settings.preferUsPronunciation,
-                                onClick = { viewModel.setAccentUs(false) },
-                                label = { Text("英音 UK") }
-                            )
-                            FilterChip(
-                                selected = settings.preferUsPronunciation,
-                                onClick = { viewModel.setAccentUs(true) },
-                                label = { Text("美音 US") }
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("展示卡片时自动离线朗读", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "卡片自动离线朗读",
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyLarge
+                        )
                         Switch(
                             checked = settings.autoPlayAudio,
                             onCheckedChange = viewModel::setAutoPlayAudio
                         )
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("每日刷新时间（凌晨跨日）", style = MaterialTheme.typography.bodyLarge)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(0, 2, 4).forEach { hr ->
-                                FilterChip(
-                                    selected = settings.dayRolloverHour == hr,
-                                    onClick = { viewModel.setRolloverHour(hr) },
-                                    label = { Text("0$hr:00") }
-                                )
-                            }
-                        }
+                    PreferenceGroup("每日刷新时间（凌晨跨日）") {
+                        ChoiceRow(
+                            options = listOf(0, 2, 4),
+                            selectedOption = settings.dayRolloverHour,
+                            label = { "0$it:00" },
+                            onSelect = viewModel::setRolloverHour
+                        )
                     }
 
                     HorizontalDivider()
                     NavEntryRow(
-                        title = "SSP-MMC 记忆算法研究说明",
+                        title = "SSP-MMC 算法说明",
                         subtitle = "个人自适应记忆因子 θ = %.2f · KDD 2022 MIT 公开模型".format(settings.personalMemoryFactor),
                         onClick = { showAlgoInfoDialog = true }
                     )
@@ -289,12 +229,14 @@ fun ProfileAndSettingsScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "FreeMOMO V1.0.0 (Open-Source Local Edition)",
+                    text = "FreeMOMO v${BuildConfig.VERSION_NAME}",
+                    textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     text = "MIT License · 无账号 · 无追踪 · 支持飞行模式完整运行",
+                    textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -608,11 +550,24 @@ fun DataManagementScreen(
 }
 
 @Composable
-private fun ProfileStatCol(value: String, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+private fun PreferenceGroup(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge)
+        content()
+    }
+}
+
+@Composable
+private fun ProfileStatCol(value: String, label: String, modifier: Modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
         Spacer(Modifier.height(4.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -622,10 +577,10 @@ private fun SettingMetricRow(title: String, badgeText: String) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
+        Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         MetricPillBadge(text = badgeText)
     }
 }

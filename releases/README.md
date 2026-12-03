@@ -1,4 +1,13 @@
-# FreeMOMO Android v1.0.0 Release
+# Android 发布记录
+
+## v1.0.1
+
+- [下载签名 APK](https://github.com/abing7k/FreeMOMO/releases/download/v1.0.1/FreeMOMO-Android-v1.0.1.apk)
+- 应用 ID `org.freemomo.app` · `versionCode` `101` · 最低 Android 8.0（API 26）
+- SHA-256 `b2f6a129ec2a1448c3c82c3d13ea66d095a8f76f817722fcc4364b3d358080b6`
+- 界面改动见 [更新日志](../CHANGELOG.md)。
+
+## v1.0.0
 
 - Release date: 2026-12-03
 - Version name: `1.0.0`

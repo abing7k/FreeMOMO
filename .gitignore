@@ -8,3 +8,4 @@ Android/local.properties
 Android/signing/*.jks
 Android/signing/*.keystore
 Android/signing/release.properties
+releases/*.apk

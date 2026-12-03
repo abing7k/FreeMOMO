@@ -1,12 +1,20 @@
 package com.freemomo.app
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -23,6 +31,7 @@ import com.freemomo.domain.model.WordbookSummary
 import com.freemomo.learning.ActiveStudySessionUiState
 import com.freemomo.learning.ui.HomeDashboardScreen
 import com.freemomo.learning.ui.StudySessionCardScreen
+import com.freemomo.ui.components.ChoiceRow
 import com.freemomo.ui.theme.FreeMomoTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -31,6 +40,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.time.Instant
 
 @RunWith(RobolectricTestRunner::class)
@@ -39,6 +49,34 @@ class FreeMomoComposeUiTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun rolloverChoices_fitOnOneLineAndRemainSelectableOnANarrowScreen() {
+        var selectedHour by mutableStateOf(0)
+
+        composeRule.setContent {
+            FreeMomoTheme {
+                // 320 dp screen minus the settings list and card padding.
+                Box(Modifier.width(256.dp)) {
+                    ChoiceRow(listOf(0, 2, 4), selectedHour, { "0$it:00" }, { selectedHour = it })
+                }
+            }
+        }
+
+        listOf("00:00", "02:00", "04:00").forEach { label ->
+            val layouts = mutableListOf<TextLayoutResult>()
+            composeRule.onNodeWithText(label, useUnmergedTree = true)
+                .assertIsDisplayed()
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            assertEquals("$label should stay on one line", 1, layout.lineCount)
+            assertTrue("$label should be fully visible", !layout.didOverflowHeight && !layout.isLineEllipsized(0))
+        }
+
+        composeRule.onNodeWithText("04:00").performClick().assertIsSelected()
+        assertEquals(4, selectedHour)
+    }
 
     @Test
     fun homeDashboardScreen_displaysUnlimitedQuotaAndTriggersStartCallback() {
@@ -92,7 +130,7 @@ class FreeMomoComposeUiTest {
         }
 
         composeRule.onNodeWithText("大学英语四级核心词书 (CET-4)").assertIsDisplayed()
-        composeRule.onNodeWithText("待复习队列 (18)").assertIsDisplayed()
+        composeRule.onNodeWithText("复习队列 (18)").assertIsDisplayed()
         composeRule.onNodeWithTag("btn_start_study").performClick()
         assertTrue(startClicked)
     }

@@ -1,4 +1,4 @@
-# FreeMOMO v1.0.0
+# FreeMOMO v1.0.1
 
 **FreeMOMO 是一款以墨墨背单词的学习体验为参考、基于墨墨公开 SSP-MMC/DHP 研究算法独立实现的本地化开源背词软件。** 核心复习调度使用同一公开研究模型的 Kotlin/JVM 实现，学习数据存储在设备本地。
 
@@ -7,8 +7,8 @@ FreeMOMO 与墨墨背单词及 MaiMemo, Inc. 无隶属、合作或官方授权�
 ## 项目目录
 
 - `Android/` — 可独立构建的 Kotlin、Jetpack Compose、Room Android 工程，包含纯 Kotlin/JVM 记忆引擎。
-- `iOS/` — iOS 占位目录。v1.0.0 尚无 iOS 源码或 Xcode 工程。
-- `releases/` — Android v1.0.0 发布 APK 及校验信息。
+- `iOS/` — iOS 占位目录。
+- `releases/` — Android 发布记录及 APK 校验信息。
 - `LICENSE` — FreeMOMO 项目许可证。
 - `THIRD_PARTY_NOTICES.md` — SSP-MMC 算法来源、论文引用和上游 MIT 许可文本。
 
@@ -20,9 +20,9 @@ FreeMOMO 的产品适配层增加了三档反馈中的“模糊”、日内重�
 
 我们特别感谢 MaiMemo, Inc. 将 SSP-MMC 研究代码以 MIT 许可公开，并感谢论文作者 Junyao Ye、Jingyong Su、Yilong Cao 的研究工作。
 
-## Android v1.0.0
+## Android v1.0.1
 
-- 应用版本 `1.0.0`，Android `versionCode` `100`
+- 应用版本 `1.0.1`，Android `versionCode` `101`
 - 应用 ID `org.freemomo.app`
 - 最低系统版本 Android 8.0（API 26）
 - 构建要求 JDK 17 和 Android SDK 35
@@ -35,7 +35,7 @@ cd Android
 ./gradlew assembleRelease
 ```
 
-Release APK 输出到 `Android/app/build/outputs/apk/release/app-release.apk`。可分发包位于 [`releases/FreeMOMO-Android-v1.0.0.apk`](releases/FreeMOMO-Android-v1.0.0.apk)。
+Release APK 输出到 `Android/app/build/outputs/apk/release/app-release.apk`。安装包可从 [GitHub Release](https://github.com/abing7k/FreeMOMO/releases/tag/v1.0.1) 下载。在 Assets 中选择 `FreeMOMO-Android-v1.0.1.apk`。改动见 [更新日志](CHANGELOG.md)。
 
 本机 Release 签名密钥和 `Android/signing/release.properties` 不纳入源码仓库。请妥善保管私钥，后续 Android 更新必须使用同一密钥签名。
 

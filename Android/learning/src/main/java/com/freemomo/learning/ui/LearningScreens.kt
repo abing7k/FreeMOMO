@@ -9,12 +9,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -152,44 +155,45 @@ fun HomeDashboardScreen(
                     .padding(20.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = "FreeMOMO 智能记忆",
+                            color = Color.White,
+                            style = MaterialTheme.typography.headlineSmall
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = "FreeMOMO 智能记忆",
-                                color = Color.White,
-                                style = MaterialTheme.typography.headlineSmall
-                            )
-                            Text(
-                                text = "100% 本地离线 · SSP-MMC 算法引擎 · 无每日上限",
+                                text = "本地离线 · SSP-MMC",
+                                modifier = Modifier.weight(1f),
                                 color = Color.White.copy(alpha = 0.88f),
                                 style = MaterialTheme.typography.labelMedium
                             )
-                        }
-                        Surface(
-                            color = Color.White.copy(alpha = 0.22f),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text(
-                                text = "连续 ${overview?.currentStreakDays ?: 0} 天",
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelMedium,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                            )
+                            Surface(
+                                color = Color.White.copy(alpha = 0.20f),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = "连续 ${overview?.currentStreakDays ?: 0} 天",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
                         }
                     }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        HeroMetricItem("待复习", "${overview?.dueReviewsCount ?: 0}")
-                        HeroMetricItem("今日待新学", "${overview?.remainingNewWordsToday ?: dailyGoal}")
-                        HeroMetricItem("今日已学", "${(overview?.studiedNewToday ?: 0) + (overview?.reviewedToday ?: 0)}")
-                        HeroMetricItem("今日时长", formatDurationMinutes(overview?.studyDurationTodayMs ?: 0L))
+                        HeroMetricItem("待复习", "${overview?.dueReviewsCount ?: 0}", Modifier.weight(1f))
+                        HeroMetricItem("待新学", "${overview?.remainingNewWordsToday ?: dailyGoal}", Modifier.weight(1f))
+                        HeroMetricItem("今日已学", "${(overview?.studiedNewToday ?: 0) + (overview?.reviewedToday ?: 0)}", Modifier.weight(1f))
+                        HeroMetricItem("今日时长", formatDurationMinutes(overview?.studyDurationTodayMs ?: 0L), Modifier.weight(1f))
                     }
                 }
             }
@@ -237,7 +241,7 @@ fun HomeDashboardScreen(
                     val book = overview?.activeWordbook
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
@@ -246,7 +250,7 @@ fun HomeDashboardScreen(
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                text = "当前记忆模式：${studyMode.label}  ·  每日新词目标：$dailyGoal 词（自由无上限）",
+                                text = "${studyMode.label}模式 · 每日新词 $dailyGoal 词",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -278,7 +282,7 @@ fun HomeDashboardScreen(
                         onClick = onStartMixedSession,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp)
+                            .heightIn(min = 52.dp)
                             .testTag("btn_start_study"),
                         shape = RoundedCornerShape(12.dp)
                     ) {
@@ -291,22 +295,24 @@ fun HomeDashboardScreen(
                     }
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         OutlinedButton(
                             onClick = onStartReviewOnly,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                             shape = RoundedCornerShape(10.dp)
                         ) {
-                            Text("待复习队列 (${overview?.dueReviewsCount ?: 0})")
+                            Text("复习队列 (${overview?.dueReviewsCount ?: 0})", textAlign = TextAlign.Center)
                         }
                         OutlinedButton(
                             onClick = onStartNewOnly,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                             shape = RoundedCornerShape(10.dp)
                         ) {
-                            Text("仅学新词")
+                            Text("仅学新词", textAlign = TextAlign.Center)
                         }
                     }
 
@@ -327,18 +333,20 @@ fun HomeDashboardScreen(
 }
 
 @Composable
-private fun HeroMetricItem(label: String, value: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+private fun HeroMetricItem(label: String, value: String, modifier: Modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = value,
             color = Color.White,
             fontSize = 24.sp,
-            fontWeight = FontWeight.Bold
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center
         )
         Text(
             text = label,
             color = Color.White.copy(alpha = 0.85f),
-            style = MaterialTheme.typography.labelMedium
+            style = MaterialTheme.typography.labelMedium,
+            textAlign = TextAlign.Center
         )
     }
 }

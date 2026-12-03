@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -19,7 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,9 +40,13 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
@@ -51,6 +55,7 @@ import androidx.lifecycle.viewModelScope
 import com.freemomo.domain.model.DailyStatPoint
 import com.freemomo.domain.model.StatisticsBundle
 import com.freemomo.domain.repository.StatisticsRepository
+import com.freemomo.ui.components.ChoiceRow
 import com.freemomo.ui.components.formatDurationMinutes
 import com.freemomo.ui.theme.LocalFreeMomoColors
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -82,13 +87,24 @@ fun StatisticsScreen(viewModel: StatisticsViewModel) {
             .background(MaterialTheme.colorScheme.surface)
             .testTag("statistics_screen")
     ) {
-        TabRow(selectedTabIndex = selectedTab) {
+        TabRow(
+            selectedTabIndex = selectedTab,
+            contentColor = MaterialTheme.colorScheme.primary
+        ) {
             tabs.forEachIndexed { idx, title ->
                 Tab(
                     selected = selectedTab == idx,
                     onClick = { selectedTab = idx },
-                    text = { Text(title) }
-                )
+                    selectedContentColor = MaterialTheme.colorScheme.primary,
+                    unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(title, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                    }
+                }
             }
         }
 
@@ -112,7 +128,6 @@ private fun ForgettingCurveSubTab(bundle: StatisticsBundle) {
     val extColors = LocalFreeMomoColors.current
     val userColor = extColors.feedbackForgot
     val ebbColor = MaterialTheme.colorScheme.primary
-    val gridColor = MaterialTheme.colorScheme.surfaceVariant
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -121,85 +136,31 @@ private fun ForgettingCurveSubTab(bundle: StatisticsBundle) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .width(40.dp)
-                                .height(340.dp)
-                                .padding(top = 12.dp, bottom = 24.dp),
-                            verticalArrangement = Arrangement.SpaceBetween,
-                            horizontalAlignment = Alignment.End
-                        ) {
-                            for (step in 10 downTo 0) {
-                                Text(
-                                    text = "${step * 10}%",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    val days = (0..10).toList()
+                    StudyChart(
+                        dayLabels = days.map { day -> futureDayLabel(day) },
+                        todayIndex = 0,
+                        axisWidth = 36.dp,
+                        plotHeight = 300.dp,
+                        yLabels = (100 downTo 0 step 10).map { "$it%" }
+                    ) { slotWidth, top, height ->
+                        fun plotCurve(points: List<Double>, color: Color) {
+                            val path = Path()
+                            val offsets = points.take(days.size).mapIndexed { index, value ->
+                                Offset(
+                                    x = (index + 0.5f) * slotWidth,
+                                    y = top + height * (1f - value.toFloat().coerceIn(0f, 1f))
                                 )
                             }
-                        }
-                        Canvas(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(340.dp)
-                        ) {
-                        val bottomPad = 24.dp.toPx()
-                        val chartW = size.width - 12.dp.toPx()
-                        val chartH = size.height - bottomPad - 12.dp.toPx()
-                        val topPad = 12.dp.toPx()
-
-                        // Horizontal 10% grid lines
-                        for (step in 0..10) {
-                            val y = topPad + chartH * (1f - step / 10f)
-                            drawLine(
-                                color = gridColor,
-                                start = Offset(0f, y),
-                                end = Offset(chartW, y),
-                                strokeWidth = 1.dp.toPx()
-                            )
-                        }
-
-                        fun plotCurve(points: List<Double>, color: Color) {
-                            if (points.size < 2) return
-                            val path = Path()
-                            points.forEachIndexed { idx, v ->
-                                val x = chartW * (idx.toFloat() / (points.size - 1).toFloat())
-                                val y = topPad + chartH * (1f - v.toFloat().coerceIn(0f, 1f))
-                                if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                            offsets.forEachIndexed { index, point ->
+                                if (index == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
                             }
-                            drawPath(path = path, color = color, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round))
-                            points.forEachIndexed { idx, v ->
-                                val x = chartW * (idx.toFloat() / (points.size - 1).toFloat())
-                                val y = topPad + chartH * (1f - v.toFloat().coerceIn(0f, 1f))
-                                drawCircle(color = color, radius = 4.dp.toPx(), center = Offset(x, y))
-                            }
+                            drawPath(path, color, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round))
+                            offsets.forEach { point -> drawCircle(color, radius = 2.5.dp.toPx(), center = point) }
                         }
 
                         plotCurve(bundle.ebbinghausCurve, ebbColor)
                         plotCurve(bundle.userForgettingCurve, userColor)
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 40.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        listOf("今天", "明天", "后天", "3天后", "5天后", "7天后", "10天后").forEachIndexed { idx, lbl ->
-                            Surface(
-                                color = if (idx == 0) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                shape = RoundedCornerShape(4.dp)
-                            ) {
-                                Text(
-                                    text = lbl,
-                                    fontSize = 11.sp,
-                                    color = if (idx == 0) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                                )
-                            }
-                        }
                     }
 
                     Spacer(Modifier.height(14.dp))
@@ -229,7 +190,6 @@ private fun ForgettingCurveSubTab(bundle: StatisticsBundle) {
 @Composable
 private fun DailyOverviewSubTab(bundle: StatisticsBundle) {
     val extColors = LocalFreeMomoColors.current
-    val gridColor = MaterialTheme.colorScheme.surfaceVariant
     var showNewVsReview by rememberSaveable { mutableStateOf(false) }
     val timeline = bundle.dailyTimeline
     val todayPoint: DailyStatPoint? = timeline.firstOrNull { it.isToday }
@@ -240,142 +200,170 @@ private fun DailyOverviewSubTab(bundle: StatisticsBundle) {
     ) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("过去 4 天认知分布与未来 7 天待复习预测", style = MaterialTheme.typography.labelMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FilterChip(
-                                selected = !showNewVsReview,
-                                onClick = { showNewVsReview = false },
-                                label = { Text("认知情况") }
-                            )
-                            FilterChip(
-                                selected = showNewVsReview,
-                                onClick = { showNewVsReview = true },
-                                label = { Text("复习新学") }
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-
-                    val maxTotal = max(
-                        10,
-                        timeline.maxOfOrNull {
-                            max(
-                                it.knownCount + it.vagueCount + it.forgotCount + it.masteredCount,
-                                it.scheduledFutureDueCount
-                            )
-                        } ?: 10
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        "近 4 天学习 · 未来 7 天复习预测",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    ChoiceRow(
+                        options = listOf(false, true),
+                        selectedOption = showNewVsReview,
+                        label = { if (it) "复习 / 新学" else "认知情况" },
+                        onSelect = { showNewVsReview = it }
                     )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .width(32.dp)
-                                .height(280.dp)
-                                .padding(bottom = 16.dp),
-                            verticalArrangement = Arrangement.SpaceBetween,
-                            horizontalAlignment = Alignment.End
-                        ) {
-                            for (step in 5 downTo 0) {
-                                Text(
-                                    text = (maxTotal * step / 5).toString(),
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                        Canvas(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(280.dp)
-                        ) {
-                        val barSlot = size.width / timeline.size.coerceAtLeast(1)
-                        val barW = barSlot * 0.56f
-                        val chartH = size.height - 16.dp.toPx()
+                    val maxTotal = timeline.maxOfOrNull { point ->
+                        max(
+                            point.masteredCount + point.knownCount + point.vagueCount + point.forgotCount,
+                            point.reviewWordsCount + point.newWordsCount
+                        ) + point.scheduledFutureDueCount
+                    } ?: 0
+                    val axisStep = max(10, maxTotal).let { (it - 1) / 5 + 1 }
+                    val dueColor = MaterialTheme.colorScheme.outlineVariant
 
-                        for (step in 0..5) {
-                            val y = chartH * (1f - step / 5f)
-                            drawLine(
-                                color = gridColor,
-                                start = Offset(0f, y),
-                                end = Offset(size.width, y),
-                                strokeWidth = 1.dp.toPx()
-                            )
-                        }
-
-                        timeline.forEachIndexed { idx, pt ->
-                            val xLeft = idx * barSlot + (barSlot - barW) / 2f
-                            var bottomY = chartH
+                    StudyChart(
+                        dayLabels = timeline.map { point ->
+                            point.label.replace("天前", "\n天前").replace("天后", "\n天后")
+                        },
+                        todayIndex = timeline.indexOfFirst { it.isToday },
+                        axisWidth = 34.dp,
+                        plotHeight = 270.dp,
+                        yLabels = (5 downTo 0).map { (it * axisStep).toString() }
+                    ) { slotWidth, top, height ->
+                        val barWidth = slotWidth * 0.56f
+                        timeline.forEachIndexed { index, point ->
+                            val left = (index + 0.5f) * slotWidth - barWidth / 2
+                            var bottom = top + height
 
                             fun drawSegment(count: Int, color: Color) {
-                                if (count <= 0) return
-                                val h = (count.toFloat() / maxTotal.toFloat()) * (chartH * 0.9f)
-                                drawRect(
-                                    color = color,
-                                    topLeft = Offset(xLeft, bottomY - h),
-                                    size = Size(barW, h)
-                                )
-                                bottomY -= h
+                                if (count == 0) return
+                                val segmentHeight = height * count.toFloat() / (axisStep * 5)
+                                bottom -= segmentHeight
+                                drawRect(color, topLeft = Offset(left, bottom), size = Size(barWidth, segmentHeight))
                             }
 
-                            if (!showNewVsReview) {
-                                drawSegment(pt.masteredCount, extColors.feedbackMastered)
-                                drawSegment(pt.knownCount, extColors.feedbackKnown)
-                                drawSegment(pt.vagueCount, extColors.feedbackVague)
-                                drawSegment(pt.forgotCount, extColors.feedbackForgot)
+                            if (showNewVsReview) {
+                                drawSegment(point.reviewWordsCount, extColors.feedbackKnown)
+                                drawSegment(point.newWordsCount, extColors.feedbackVague)
                             } else {
-                                drawSegment(pt.reviewWordsCount, extColors.feedbackKnown)
-                                drawSegment(pt.newWordsCount, extColors.feedbackVague)
+                                drawSegment(point.masteredCount, extColors.feedbackMastered)
+                                drawSegment(point.knownCount, extColors.feedbackKnown)
+                                drawSegment(point.vagueCount, extColors.feedbackVague)
+                                drawSegment(point.forgotCount, extColors.feedbackForgot)
                             }
-
-                            if (pt.isToday || pt.isFuture) {
-                                drawSegment(pt.scheduledFutureDueCount, Color(0xFFD5DCE0))
-                            }
-                        }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 32.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        timeline.forEach { pt ->
-                            Text(
-                                text = pt.label.take(2),
-                                fontSize = 10.sp,
-                                fontWeight = if (pt.isToday) FontWeight.Bold else FontWeight.Normal,
-                                color = if (pt.isToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            drawSegment(point.scheduledFutureDueCount, dueColor)
                         }
                     }
                 }
             }
         }
 
-        // Bottom 6-item Legend Summary matching Screenshot S04
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        LegendRow(extColors.feedbackMastered, "今日熟知: ${todayPoint?.masteredCount ?: 0}")
-                        LegendRow(extColors.feedbackKnown, "今日认识: ${todayPoint?.knownCount ?: 0}")
-                        LegendRow(extColors.feedbackVague, "今日模糊: ${todayPoint?.vagueCount ?: 0}")
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        LegendRow(extColors.feedbackForgot, "今日忘记: ${todayPoint?.forgotCount ?: 0}")
-                        LegendRow(Color(0xFF9AA5AB), "今日待学: ${todayPoint?.scheduledFutureDueCount ?: 0}")
-                        LegendRow(MaterialTheme.colorScheme.secondary, "今日时长: ${formatDurationMinutes(todayPoint?.studyDurationMs ?: 0L)}")
+            val legend = if (showNewVsReview) {
+                listOf(
+                    extColors.feedbackKnown to "今日复习 ${todayPoint?.reviewWordsCount ?: 0}",
+                    extColors.feedbackVague to "今日新学 ${todayPoint?.newWordsCount ?: 0}"
+                )
+            } else {
+                listOf(
+                    extColors.feedbackMastered to "今日熟知 ${todayPoint?.masteredCount ?: 0}",
+                    extColors.feedbackKnown to "今日认识 ${todayPoint?.knownCount ?: 0}",
+                    extColors.feedbackVague to "今日模糊 ${todayPoint?.vagueCount ?: 0}",
+                    extColors.feedbackForgot to "今日忘记 ${todayPoint?.forgotCount ?: 0}"
+                )
+            } + listOf(
+                MaterialTheme.colorScheme.outline to "今日待学 ${todayPoint?.scheduledFutureDueCount ?: 0}",
+                MaterialTheme.colorScheme.secondary to "今日时长 ${formatDurationMinutes(todayPoint?.studyDurationMs ?: 0L)}"
+            )
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                legend.chunked(2).forEach { row ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        row.forEach { (color, label) -> LegendRow(color, label, Modifier.weight(1f)) }
                     }
                 }
+            }
+        }
+    }
+}
+
+private fun futureDayLabel(day: Int): String = when (day) {
+    0 -> "今天"
+    1 -> "明天"
+    2 -> "后天"
+    else -> "$day\n天后"
+}
+
+@Composable
+private fun StudyChart(
+    dayLabels: List<String>,
+    todayIndex: Int,
+    axisWidth: Dp,
+    plotHeight: Dp,
+    yLabels: List<String>,
+    plot: DrawScope.(slotWidth: Float, top: Float, height: Float) -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    val axisStyle = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.sp, lineHeight = 16.sp)
+    val plotInset = with(LocalDensity.current) { (axisStyle.lineHeight / 2).toDp() }
+    val chartHeight = plotHeight + plotInset * 2
+
+    Row(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.width(axisWidth).height(chartHeight).padding(end = 5.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.End
+        ) {
+            yLabels.forEach { label ->
+                Text(label, style = axisStyle, color = colors.onSurfaceVariant, maxLines = 1)
+            }
+        }
+        Canvas(modifier = Modifier.weight(1f).height(chartHeight)) {
+            val top = plotInset.toPx()
+            val height = plotHeight.toPx()
+            val slotWidth = size.width / dayLabels.size.coerceAtLeast(1)
+            dayLabels.indices.forEach { index ->
+                if (index % 2 == 0) {
+                    drawRect(
+                        color = colors.surfaceVariant.copy(alpha = 0.28f),
+                        topLeft = Offset(index * slotWidth, top),
+                        size = Size(slotWidth, height)
+                    )
+                }
+            }
+            yLabels.indices.forEach { index ->
+                val y = top + height * index / (yLabels.size - 1)
+                drawLine(colors.outlineVariant, Offset(0f, y), Offset(size.width, y))
+            }
+            plot(slotWidth, top, height)
+        }
+    }
+
+    Row(modifier = Modifier.fillMaxWidth().padding(start = axisWidth)) {
+        dayLabels.forEachIndexed { index, label ->
+            val isToday = index == todayIndex
+            Box(
+                modifier = Modifier.weight(1f).padding(horizontal = 1.dp),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Text(
+                    text = label,
+                    style = axisStyle,
+                    textAlign = TextAlign.Center,
+                    color = if (isToday) colors.onPrimaryContainer else colors.onSurfaceVariant,
+                    modifier = Modifier
+                        .background(if (isToday) colors.primaryContainer else Color.Transparent, RoundedCornerShape(4.dp))
+                        .padding(vertical = 2.dp)
+                )
             }
         }
     }
@@ -413,8 +401,8 @@ private fun MemoryPersistenceSubTab(bundle: StatisticsBundle) {
 @Composable
 private fun PersistenceBucketBar(label: String, count: Int, total: Int, color: Color) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, style = MaterialTheme.typography.bodyMedium)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             Text("$count 词", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
         }
         LinearProgressIndicator(
@@ -429,8 +417,8 @@ private fun PersistenceBucketBar(label: String, count: Int, total: Int, color: C
 }
 
 @Composable
-private fun LegendRow(color: Color, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
+private fun LegendRow(color: Color, text: String, modifier: Modifier = Modifier) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
                 .size(10.dp)

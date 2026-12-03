@@ -8,9 +8,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -68,6 +70,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -135,7 +138,7 @@ fun WordbookHubScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("词书与选词 (Books)") },
+                title = { Text("词书与选词") },
                 actions = {
                     IconButton(onClick = { showAddWordDialog = true }) {
                         Icon(Icons.Default.Add, contentDescription = "添加单词")
@@ -170,7 +173,7 @@ fun WordbookHubScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("word_search_input"),
-                    placeholder = { Text("搜索英文单词或中文释义...") },
+                    placeholder = { Text("搜索单词或释义", maxLines = 1) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp)
@@ -206,112 +209,51 @@ fun WordbookHubScreen(
                     }
                 }
             } else {
-                // Daily Quota & Study Mode Row matching Screenshot S02
                 item {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(2.2f)
-                                .clickable { showQuotaDialog = true }
-                                .testTag("card_daily_quota")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text = "${settings.dailyNewWordsGoal}",
-                                        fontSize = 28.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    Text("每日新词量", style = MaterialTheme.typography.labelMedium)
-                                }
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "无每日上限 · 点击自由调整每日新词、最大复习量与穿插比例",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { viewModel.cycleStudyMode() }
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = settings.studyMode.label,
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text("记忆模式", style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
+                        WordbookActionTile(
+                            label = "每日新词量",
+                            value = settings.dailyNewWordsGoal.toString(),
+                            onClick = { showQuotaDialog = true },
+                            modifier = Modifier.weight(1f).fillMaxHeight().testTag("card_daily_quota")
+                        )
+                        WordbookActionTile(
+                            label = "记忆模式",
+                            value = settings.studyMode.label,
+                            onClick = viewModel::cycleStudyMode,
+                            modifier = Modifier.weight(1f).fillMaxHeight()
+                        )
                     }
                 }
 
-                // 3 Queue Status Chips matching Screenshot S02
                 item {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.surface,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { onStartStudy() }
-                        ) {
-                            Text(
-                                text = "待复习 $dueReviewsCount",
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(vertical = 12.dp)
-                            )
-                        }
-                        Surface(
-                            color = MaterialTheme.colorScheme.surface,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { onStartStudy() }
-                        ) {
-                            Text(
-                                text = "待新学 $remainingNewCount",
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(vertical = 12.dp)
-                            )
-                        }
-                        Button(
+                        WordbookActionTile(
+                            label = "待复习",
+                            value = dueReviewsCount.toString(),
                             onClick = onStartStudy,
-                            shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = extColors.feedbackForgot),
-                            modifier = Modifier.weight(1.2f)
-                        ) {
-                            Text("新词待学 ${activeBook?.unlearnedWords ?: 0}", color = Color.White)
-                        }
+                            modifier = Modifier.weight(1f).fillMaxHeight()
+                        )
+                        WordbookActionTile(
+                            label = "待新学",
+                            value = remainingNewCount.toString(),
+                            onClick = onStartStudy,
+                            modifier = Modifier.weight(1f).fillMaxHeight()
+                        )
+                        WordbookActionTile(
+                            label = "新词待学",
+                            value = (activeBook?.unlearnedWords ?: 0).toString(),
+                            onClick = onStartStudy,
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                            containerColor = extColors.feedbackForgot,
+                            contentColor = Color.White
+                        )
                     }
                 }
 
@@ -368,47 +310,49 @@ fun WordbookHubScreen(
                                 Text("分类词表与强化本", style = MaterialTheme.typography.titleMedium)
                             }
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                OutlinedButton(onClick = onOpenFavorites, modifier = Modifier.weight(1f)) {
-                                    Text("收藏夹 (${favorites.size})")
-                                }
-                                OutlinedButton(onClick = onOpenMistakeBook, modifier = Modifier.weight(1f)) {
-                                    Text("生词本 (${mistakes.size})")
-                                }
-                                OutlinedButton(onClick = onOpenMasteredList, modifier = Modifier.weight(1f)) {
-                                    Text("已熟知 (${mastered.size})")
-                                }
+                                val tileColor = MaterialTheme.colorScheme.surfaceVariant
+                                WordbookActionTile(
+                                    "收藏夹", favorites.size.toString(), onOpenFavorites,
+                                    Modifier.weight(1f).fillMaxHeight(), containerColor = tileColor
+                                )
+                                WordbookActionTile(
+                                    "生词本", mistakes.size.toString(), onOpenMistakeBook,
+                                    Modifier.weight(1f).fillMaxHeight(), containerColor = tileColor
+                                )
+                                WordbookActionTile(
+                                    "已熟知", mastered.size.toString(), onOpenMasteredList,
+                                    Modifier.weight(1f).fillMaxHeight(), containerColor = tileColor
+                                )
                             }
                         }
                     }
                 }
 
-                // Word Library Header & Import Toolbar
                 item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primary,
-                            shape = RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("词库", style = MaterialTheme.typography.titleMedium)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text(
-                                text = "Word library · 开放与自定义词库",
-                                color = Color.White,
-                                style = MaterialTheme.typography.labelMedium,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
-                        Row {
-                            TextButton(onClick = { showTextImportDialog = true }) {
-                                Text("+ 文本/CSV导入")
+                            OutlinedButton(
+                                onClick = { showTextImportDialog = true },
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                            ) {
+                                Text("文本 / CSV 导入", textAlign = TextAlign.Center)
                             }
-                            TextButton(onClick = { importFileLauncher.launch("*/*") }) {
-                                Text("+ 文件导入")
+                            OutlinedButton(
+                                onClick = { importFileLauncher.launch("*/*") },
+                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                            ) {
+                                Text("文件导入", textAlign = TextAlign.Center)
                             }
                         }
                     }
@@ -449,21 +393,25 @@ fun WordbookHubScreen(
                                 )
                             }
                             Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                                 Text(book.name, style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    text = "${book.category.displayName} · 共 ${book.totalWords} 词 · 已学 ${book.learnedWords}",
+                                    text = "共 ${book.totalWords} 词 · 已学 ${book.learnedWords}",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                if (isSelected) {
+                                    Text(
+                                        text = "当前在学",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
                             }
-                            if (isSelected) {
-                                Text(
-                                    text = "当前在学",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            } else if (!book.isBuiltIn) {
+                            if (!isSelected && !book.isBuiltIn) {
                                 IconButton(onClick = { deleteConfirmBookId = book.id }) {
                                     Icon(Icons.Default.DeleteOutline, contentDescription = "删除词书")
                                 }
@@ -546,6 +494,33 @@ fun WordbookHubScreen(
                 TextButton(onClick = { deleteConfirmBookId = null }) { Text("取消") }
             }
         )
+    }
+}
+
+@Composable
+private fun WordbookActionTile(
+    label: String,
+    value: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.surface,
+    contentColor: Color = MaterialTheme.colorScheme.primary
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = containerColor,
+        contentColor = contentColor
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+        ) {
+            Text(value, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+        }
     }
 }
 
