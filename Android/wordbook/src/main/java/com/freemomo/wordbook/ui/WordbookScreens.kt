@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,20 +26,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.TextField
@@ -50,7 +52,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -78,7 +79,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.freemomo.domain.model.DuplicateStrategy
 import com.freemomo.domain.model.ExportScope
@@ -104,7 +104,8 @@ fun WordbookHubScreen(
     viewModel: WordbookViewModel,
     dueReviewsCount: Int,
     remainingNewCount: Int,
-    studiedNewToday: Int,
+    newWordSlots: Int,
+    averageNewWords: Double,
     onStartReview: () -> Unit,
     onStartNew: () -> Unit,
     onOpenWordDetail: (String) -> Unit
@@ -118,6 +119,9 @@ fun WordbookHubScreen(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showActions by remember { mutableStateOf(false) }
     var listMode by rememberSaveable { mutableStateOf<WordSelectionFilter?>(null) }
+    var browsedBookId by rememberSaveable { mutableStateOf<String?>(null) }
+    var addWords by rememberSaveable { mutableStateOf(false) }
+    var autoOptions by rememberSaveable { mutableStateOf(false) }
     var showQuotaDialog by remember { mutableStateOf(false) }
     var showTextImportDialog by remember { mutableStateOf(false) }
     var showAddWordDialog by remember { mutableStateOf(false) }
@@ -139,20 +143,65 @@ fun WordbookHubScreen(
     }
 
     val activeBook = books.firstOrNull { it.id == settings.activeWordbookId } ?: books.firstOrNull()
-    val newWordsToChoose = (settings.dailyNewWordsGoal - studiedNewToday - (activeBook?.pendingSelectedWords ?: 0))
-        .coerceIn(0, activeBook?.unselectedWords ?: 0)
-
-    if (listMode != null && activeBook != null) {
+    val browsedBook = books.firstOrNull { it.id == browsedBookId }
+    val filter = listMode
+    if (filter != null && (browsedBookId == null || browsedBook != null)) {
         WordSelectionScreen(
-            book = activeBook,
-            initialFilter = listMode!!,
-            todaySelectionLimit = newWordsToChoose,
+            book = browsedBook,
+            initialFilter = filter,
+            todaySelectionLimit = newWordSlots,
             dayRolloverHour = settings.dayRolloverHour,
             viewModel = viewModel,
             onOpenWordDetail = onOpenWordDetail,
-            onBack = { listMode = null }
+            onBack = {
+                listMode = null
+                browsedBookId = null
+            }
         )
         return
+    }
+    if (addWords && activeBook != null) {
+        AlertDialog(
+            onDismissRequest = { addWords = false },
+            title = { Text("添加新单词") },
+            text = {
+                Column {
+                    Text("在《${activeBook.name}》选择 $newWordSlots 个新单词加入记忆计划？")
+                    TextButton(onClick = { autoOptions = true }) {
+                        Text("设置自动选词方式")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    addWords = false
+                    browsedBookId = activeBook.id
+                    listMode = WordSelectionFilter.UNSELECTED
+                }) { Text("手动选词") }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = newWordSlots > 0,
+                    onClick = {
+                        addWords = false
+                        viewModel.automaticallySelectWords(activeBook.id) {}
+                    }
+                ) { Text("自动选词") }
+            }
+        )
+    }
+    if (autoOptions) {
+        AlertDialog(
+            onDismissRequest = { autoOptions = false },
+            title = { Text("自动选词方式") },
+            text = {
+                com.freemomo.ui.components.ChoiceRow(
+                    listOf(false, true), settings.randomAutoSelection,
+                    { if (it) "随机" else "按词书顺序" }, viewModel::setRandomAutoSelection
+                )
+            },
+            confirmButton = { TextButton(onClick = { autoOptions = false }) { Text("完成") } }
+        )
     }
 
     Scaffold(
@@ -281,7 +330,7 @@ fun WordbookHubScreen(
                                         style = MaterialTheme.typography.titleLarge,
                                         color = MaterialTheme.colorScheme.primary
                                     )
-                                    Text("每日新词目标", style = MaterialTheme.typography.labelSmall)
+                                    Text(if (settings.combinedDailyGoal) "每日学习量" else "每日新词目标", style = MaterialTheme.typography.labelSmall)
                                 }
                                 Text(
                                     "每日学习量 = 当日复习 + 当日新学",
@@ -306,7 +355,7 @@ fun WordbookHubScreen(
                         QueueTile("待复习", dueReviewsCount, onStartReview, Modifier.weight(1f).fillMaxHeight())
                         QueueTile("待新学", remainingNewCount, onStartNew, Modifier.weight(1f).fillMaxHeight())
                         QueueTile(
-                            "新词待选", newWordsToChoose, { listMode = WordSelectionFilter.UNSELECTED },
+                            "新词待选", newWordSlots, { addWords = true },
                             Modifier.weight(1.6f).fillMaxHeight(), accent = true
                         )
                     }
@@ -316,18 +365,21 @@ fun WordbookHubScreen(
                     item {
                         Surface(shape = RoundedCornerShape(6.dp)) {
                             Column {
-                                ActiveBookProgress(activeBook, settings.dailyNewWordsGoal)
+                                ActiveBookProgress(activeBook, settings.estimatedNewWordsPerDay(averageNewWords, dueReviewsCount))
                                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                 Row(
                                     modifier = Modifier.fillMaxWidth()
-                                        .clickable { listMode = WordSelectionFilter.ALL }
+                                        .clickable {
+                                            browsedBookId = null
+                                            listMode = WordSelectionFilter.SELECTED
+                                        }
                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     Icon(Icons.Default.Star, null, tint = MaterialTheme.colorScheme.primary)
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text("已选单词 ${activeBook.selectedWords}", style = MaterialTheme.typography.titleMedium)
+                                        Text("已选单词", style = MaterialTheme.typography.titleMedium)
                                         Text(
                                             "全部 · 今日 · 顽固 · 熟知 · 暂停 · 待新学",
                                             style = MaterialTheme.typography.labelSmall,
@@ -365,8 +417,12 @@ fun WordbookHubScreen(
 
                 items(books, key = { it.id }) { book ->
                     val isSelected = book.id == activeBook?.id
+                    var bookMenu by remember { mutableStateOf(false) }
                     Surface(
-                        onClick = { viewModel.selectActiveWordbook(book.id) },
+                        onClick = {
+                            browsedBookId = book.id
+                            listMode = WordSelectionFilter.UNSELECTED
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(6.dp),
                         color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
@@ -388,6 +444,26 @@ fun WordbookHubScreen(
                                 modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.bodyLarge
                             )
+                            Text("${book.selectedWords}/${book.totalWords}", style = MaterialTheme.typography.labelSmall)
+                            Box {
+                                IconButton(onClick = { bookMenu = true }) {
+                                    Icon(Icons.Default.MoreVert, "词书操作：${book.name}")
+                                }
+                                DropdownMenu(expanded = bookMenu, onDismissRequest = { bookMenu = false }) {
+                                    DropdownMenuItem(text = { Text(if (isSelected) "当前学习词书" else "学此词书") },
+                                        enabled = !isSelected,
+                                        onClick = {
+                                    bookMenu = false
+                                    viewModel.selectActiveWordbook(book.id)
+                                })
+                                    if (!book.isBuiltIn) {
+                                        DropdownMenuItem(text = { Text("删除词书") }, onClick = {
+                                            bookMenu = false
+                                            deleteConfirmBookId = book.id
+                                        })
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -398,6 +474,7 @@ fun WordbookHubScreen(
     if (showQuotaDialog) {
         DailyQuotaDialog(
             initialNewGoal = settings.dailyNewWordsGoal,
+            combinedGoal = settings.combinedDailyGoal,
             initialUnlimitedReviews = settings.unlimitedDailyReviews,
             initialMaxReviews = settings.maxDailyReviews,
             onDismiss = { showQuotaDialog = false },
@@ -496,7 +573,7 @@ private fun QueueTile(
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun ActiveBookProgress(book: WordbookSummary, dailyGoal: Int) {
+private fun ActiveBookProgress(book: WordbookSummary, dailyNewWords: Int) {
     val colors = MaterialTheme.colorScheme
     val extColors = LocalFreeMomoColors.current
     val segments = listOf(
@@ -533,10 +610,11 @@ private fun ActiveBookProgress(book: WordbookSummary, dailyGoal: Int) {
                 color = colors.onSurfaceVariant
             )
         }
-        val days = book.estimatedDaysToFinish(dailyGoal)
+        val days = book.estimatedDaysToFinish(dailyNewWords)
         val estimate = when {
             book.totalWords == 0 -> "词书暂无单词"
             days == 0 -> "已覆盖全书"
+            dailyNewWords <= 0 -> "当前复习量较高，暂无新词完成预估"
             days < 30 -> "预计还需 $days 天完成首轮学习"
             else -> "预计还需约 ${1 + (days - 1) / 30} 个月完成首轮学习"
         }
@@ -545,14 +623,14 @@ private fun ActiveBookProgress(book: WordbookSummary, dailyGoal: Int) {
 }
 
 private enum class WordSelectionFilter(val label: String) {
-    ALL("全部"), TODAY("今日"), MISTAKES("顽固"), MASTERED("熟知"),
-    PAUSED("暂停"), PENDING("待新学"), UNSELECTED("未选")
+    UNSELECTED("未选"), SELECTED("已选"), ALL("全部"), TODAY("今日"),
+    MISTAKES("顽固"), MASTERED("熟知"), PAUSED("暂停"), PENDING("待新学")
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WordSelectionScreen(
-    book: WordbookSummary,
+    book: WordbookSummary?,
     initialFilter: WordSelectionFilter,
     todaySelectionLimit: Int,
     dayRolloverHour: Int,
@@ -560,93 +638,247 @@ private fun WordSelectionScreen(
     onOpenWordDetail: (String) -> Unit,
     onBack: () -> Unit
 ) {
-    androidx.activity.compose.BackHandler(onBack = onBack)
+    val bookId = book?.id
     var filter by rememberSaveable(initialFilter) { mutableStateOf(initialFilter) }
-    val flow = remember(book.id) { viewModel.observeWordChoices(book.id) }
+    var drafted by rememberSaveable(bookId) { mutableStateOf(arrayListOf<String>()) }
+    var search by rememberSaveable { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var showChapters by rememberSaveable { mutableStateOf(false) }
+    var chapter by rememberSaveable(bookId) { mutableStateOf<String?>(null) }
+    var collapsed by rememberSaveable(bookId) { mutableStateOf(arrayListOf<String>()) }
+    var showExit by remember { mutableStateOf(false) }
+    var bookMenu by remember { mutableStateOf(false) }
+    val selectionSaving by viewModel.selectionSaving.collectAsStateWithLifecycle()
+    val requestBack = {
+        if (!selectionSaving) {
+            if (drafted.isEmpty()) onBack() else showExit = true
+        }
+    }
+    androidx.activity.compose.BackHandler(onBack = requestBack)
+    val flow = remember(bookId) { viewModel.observeWordChoices(bookId) }
     val words by flow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val draftIds = remember(drafted) { drafted.toHashSet() }
     val status by viewModel.statusMessage.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(status) {
-        status?.let { snackbar.showSnackbar(it); viewModel.clearStatusMessage() }
+        status?.let {
+            snackbar.showSnackbar(it)
+            viewModel.clearStatusMessage()
+        }
     }
     val now = Instant.now()
     val todayEnd = StudyDayCalculator.endOfStudyDay(
         StudyDayCalculator.logicalDate(now, dayRolloverHour), dayRolloverHour
     ).toEpochMilli()
-    val visible = remember(words, filter, todayEnd) {
+    val visible = remember(words, filter, todayEnd, query, chapter, bookId) {
         words.filter { item ->
-            when (filter) {
-                WordSelectionFilter.ALL -> item.isSelected
-                WordSelectionFilter.TODAY -> item.isSelected && !item.isSuspended && !item.isMastered &&
-                    (!item.isLearned || (item.dueAt ?: Long.MAX_VALUE) <= todayEnd)
-                WordSelectionFilter.MISTAKES -> item.isSelected && item.isMistake
-                WordSelectionFilter.MASTERED -> item.isMastered
-                WordSelectionFilter.PAUSED -> item.isSuspended
-                WordSelectionFilter.PENDING -> item.isSelected && !item.isLearned
-                WordSelectionFilter.UNSELECTED -> !item.isSelected
-            }
+            (chapter == null || item.chapter == chapter) &&
+                (query.isBlank() || item.word.contains(query.trim(), true) || item.definition.contains(query.trim(), true)) &&
+                when (filter) {
+                    WordSelectionFilter.ALL -> bookId != null || item.isSelected
+                    WordSelectionFilter.SELECTED -> item.isSelected
+                    WordSelectionFilter.TODAY -> item.isSelected && !item.isSuspended && !item.isMastered &&
+                        (!item.isLearned || (item.dueAt ?: Long.MAX_VALUE) <= todayEnd)
+                    WordSelectionFilter.MISTAKES -> item.isSelected && item.isMistake
+                    WordSelectionFilter.MASTERED -> item.isMastered
+                    WordSelectionFilter.PAUSED -> item.isSuspended
+                    WordSelectionFilter.PENDING -> item.isSelected && !item.isLearned
+                    WordSelectionFilter.UNSELECTED -> !item.isSelected
+                }
         }
     }
+    val chapters = remember(words) { words.map { it.chapter }.distinct() }
+    val groups = remember(visible, bookId, chapters.size) {
+        if (bookId == null || chapters.size <= 1) mapOf("全书" to visible)
+        else visible.groupBy { it.chapter }
+    }
+    val eligible = remember(visible) { visible.filterNot { it.isSelected }.map { it.wordId } }
+    val selected = words.count { it.isSelected }
+    val pendingDraft = drafted.size
+    val tabs = if (bookId == null) listOf(
+        WordSelectionFilter.SELECTED, WordSelectionFilter.TODAY, WordSelectionFilter.MISTAKES,
+        WordSelectionFilter.MASTERED, WordSelectionFilter.PAUSED, WordSelectionFilter.PENDING
+    ) else listOf(WordSelectionFilter.UNSELECTED, WordSelectionFilter.SELECTED, WordSelectionFilter.ALL)
+    val countLabel = when (tabs.first()) {
+        WordSelectionFilter.UNSELECTED -> words.size - selected
+        else -> selected
+    }
+
+    if (showExit) AlertDialog(
+        onDismissRequest = { showExit = false },
+        title = { Text("放弃本次勾选？") },
+        text = { Text("这 $pendingDraft 个词还未加入记忆计划。") },
+        confirmButton = { TextButton(onClick = onBack) { Text("放弃") } },
+        dismissButton = { TextButton(onClick = { showExit = false }) { Text("继续选词") } }
+    )
+    if (showChapters) AlertDialog(
+        onDismissRequest = { showChapters = false },
+        title = { Text("章节") },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                item { TextButton(onClick = { chapter = null; showChapters = false }) { Text("全书") } }
+                items(chapters) { name ->
+                    TextButton(onClick = { chapter = name; collapsed = ArrayList(collapsed.filterNot { it == name }); showChapters = false }) { Text(name) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { showChapters = false }) { Text("关闭") } }
+    )
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text(if (filter == WordSelectionFilter.UNSELECTED) "新词待选" else "已选单词") },
+                title = {
+                    if (search) TextField(query, { query = it }, singleLine = true, placeholder = { Text("搜索本词表") })
+                    else Text(book?.name ?: "已选单词", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = requestBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { search = !search; if (!search) query = "" }) {
+                        Icon(Icons.Default.Search, "搜索本词表")
+                    }
+                    if (bookId != null) Box {
+                        IconButton(onClick = { bookMenu = true }) { Icon(Icons.Default.MoreVert, "词书操作") }
+                        DropdownMenu(expanded = bookMenu, onDismissRequest = { bookMenu = false }) {
+                            DropdownMenuItem(text = { Text("学此词书") }, onClick = {
+                                viewModel.selectActiveWordbook(bookId)
+                                bookMenu = false
+                            })
+                        }
                     }
                 }
             )
+        },
+        bottomBar = {
+            if (bookId != null && filter != WordSelectionFilter.SELECTED) {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        val more = (todaySelectionLimit - pendingDraft).coerceAtLeast(0)
+                        val available = eligible.filterNot { it in draftIds }
+                        TextButton(enabled = !selectionSaving && more > 0 && available.isNotEmpty(), onClick = {
+                            drafted = ArrayList(drafted + available.take(more))
+                        }) { Text("顺选") }
+                        TextButton(enabled = !selectionSaving && more > 0 && available.isNotEmpty(), onClick = {
+                            drafted = ArrayList(drafted + available.shuffled().take(more))
+                        }) { Text("随机") }
+                        Button(
+                            enabled = pendingDraft > 0 && !selectionSaving,
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(6.dp),
+                            onClick = {
+                                viewModel.selectWords(bookId, drafted.toSet()) {
+                                    drafted = arrayListOf()
+                                    onBack()
+                                }
+                            }
+                        ) { Text("今日待选 $pendingDraft/$todaySelectionLimit", textAlign = TextAlign.Center) }
+                    }
+                }
+            }
         }
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
-            androidx.compose.foundation.lazy.LazyRow(
+            if (bookId != null) Row(Modifier.fillMaxWidth()) {
+                tabs.forEachIndexed { index, tab ->
+                    val value = when (index) {
+                        0 -> countLabel.toString()
+                        1 -> String.format(Locale.getDefault(), "%.2f%%", 100.0 * selected / words.size.coerceAtLeast(1))
+                        else -> words.size.toString()
+                    }
+                    TextButton(modifier = Modifier.weight(1f), onClick = { filter = tab }) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            val color = if (tab == filter) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            Text(value, color = color)
+                            Text(tab.label, style = MaterialTheme.typography.labelSmall, color = color)
+                        }
+                    }
+                }
+                TextButton(onClick = { showChapters = true }) { Text("章节") }
+            } else androidx.compose.foundation.lazy.LazyRow(
                 contentPadding = PaddingValues(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                items(WordSelectionFilter.entries) { choice ->
-                    FilterChip(
-                        selected = choice == filter, onClick = { filter = choice },
-                        label = { Text(choice.label) }
-                    )
+                items(tabs) { choice ->
+                    FilterChip(selected = choice == filter, onClick = { filter = choice }, label = { Text(choice.label) })
                 }
-            }
-            if (filter == WordSelectionFilter.UNSELECTED && todaySelectionLimit > 0 && visible.isNotEmpty()) {
-                val batch = visible.take(todaySelectionLimit)
-                TextButton(
-                    onClick = { viewModel.selectWords(book.id, batch.mapTo(mutableSetOf()) { it.wordId }) },
-                    modifier = Modifier.padding(horizontal = 8.dp)
-                ) { Text("按词书顺序选入 ${batch.size} 词") }
             }
             if (visible.isEmpty()) {
                 Text("当前分类没有单词", modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            androidx.compose.runtime.key(filter) {
+            androidx.compose.runtime.key(filter, chapter) {
                 LazyColumn {
-                    items(visible, key = { it.wordId }) { item ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f).clickable { onOpenWordDetail(item.wordId) }
-                                    .padding(vertical = 8.dp)
+                    groups.forEach { (name, chapterWords) ->
+                        if (bookId != null && chapterWords.isNotEmpty()) item(key = "chapter:$name") {
+                            Row(
+                                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
+                                    .padding(end = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(item.word, style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    item.definition, style = MaterialTheme.typography.bodySmall,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            if (!item.isLearned) {
-                                TextButton(onClick = {
-                                    if (item.isSelected) viewModel.deselectWord(item.wordId)
-                                    else viewModel.selectWords(book.id, setOf(item.wordId))
-                                }) { Text(if (item.isSelected) "取消选择" else "选入") }
+                                val selectable = chapterWords.filterNot { it.isSelected }.map { it.wordId }
+                                val checked = selectable.isNotEmpty() && selectable.all { it in draftIds }
+                                IconButton(enabled = selectable.isNotEmpty() && !selectionSaving, onClick = {
+                                    drafted = if (checked) ArrayList(drafted - selectable.toSet())
+                                    else ArrayList(drafted + selectable.filterNot { it in draftIds })
+                                }) {
+                                    Icon(
+                                        if (checked) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                        if (checked) "取消勾选$name" else "勾选$name",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                Row(
+                                    Modifier.weight(1f).clickable {
+                                        collapsed = if (name in collapsed) ArrayList(collapsed - name) else ArrayList(collapsed + name)
+                                    }.padding(vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(name, style = MaterialTheme.typography.bodyMedium)
+                                    Text("${chapterWords.size}  ${if (name in collapsed) "⌄" else "⌃"}", style = MaterialTheme.typography.labelMedium)
+                                }
                             }
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        if (name !in collapsed) items(chapterWords, key = { it.wordId }) { item ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (bookId != null) {
+                                    IconButton(enabled = !item.isSelected && !selectionSaving, onClick = {
+                                        drafted = if (item.wordId in draftIds) ArrayList(drafted - item.wordId)
+                                        else ArrayList(drafted + item.wordId)
+                                    }) {
+                                        val checked = item.isSelected || item.wordId in draftIds
+                                        Icon(
+                                            if (checked) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                                            if (checked) "取消勾选 ${item.word}" else "勾选 ${item.word}",
+                                            modifier = Modifier.size(21.dp),
+                                            tint = if (checked && !item.isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                                        )
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.weight(1f).clickable { onOpenWordDetail(item.wordId) }
+                                        .padding(start = if (bookId == null) 14.dp else 2.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(item.word, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "查看 ${item.word}")
+                                }
+                                if (item.isSelected && !item.isLearned) {
+                                    TextButton(onClick = { viewModel.deselectWord(item.wordId) }) { Text("取消选择") }
+                                }
+                            }
+                            HorizontalDivider(modifier = Modifier.padding(start = 48.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                        }
                     }
                 }
             }
@@ -684,6 +916,7 @@ private fun WordbookActionTile(
 @Composable
 private fun DailyQuotaDialog(
     initialNewGoal: Int,
+    combinedGoal: Boolean,
     initialUnlimitedReviews: Boolean,
     initialMaxReviews: Int,
     onDismiss: () -> Unit,
@@ -701,7 +934,7 @@ private fun DailyQuotaDialog(
                 OutlinedTextField(
                     value = newGoalText,
                     onValueChange = { newGoalText = it.filter(Char::isDigit) },
-                    label = { Text("每日新词数量（如 20 / 100 / 500）") },
+                    label = { Text(if (combinedGoal) "每日总量（复习 + 新学）" else "每日新词数量") },
                     singleLine = true
                 )
                 Row(
@@ -929,6 +1162,15 @@ fun WordDetailScreen(
     onBack: () -> Unit
 ) {
     val snap by viewModel.wordDetail.collectAsStateWithLifecycle()
+    val audioError by viewModel.audioError.collectAsStateWithLifecycle()
+    audioError?.let { message ->
+        AlertDialog(
+            onDismissRequest = viewModel::clearAudioError,
+            title = { Text("无法发音") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = viewModel::clearAudioError) { Text("知道了") } }
+        )
+    }
     val history by viewModel.wordHistory.collectAsStateWithLifecycle()
     var noteDraft by remember(snap?.word?.customNote) { mutableStateOf(snap?.word?.customNote.orEmpty()) }
     val fmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }

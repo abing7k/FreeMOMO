@@ -277,7 +277,7 @@ class BackupRepositoryImpl @Inject constructor(
             backupFormatVersion = 2,
             appName = "FreeMOMO",
             appVersion = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty(),
-            databaseSchemaVersion = 3,
+            databaseSchemaVersion = 4,
             createdAtEpochMs = now,
             deviceId = deviceId,
             wordCount = snapshot.words.size,
@@ -382,7 +382,7 @@ class BackupRepositoryImpl @Inject constructor(
                 if (entryPath in required) payload[entryPath] = bytes
             }
             val manifest = EntityMappers.json.decodeFromString<BackupManifest>(payload.getValue(ENTRY_MANIFEST).decodeToString())
-            require(manifest.backupFormatVersion in 1..2 && manifest.databaseSchemaVersion in 1..3) {
+            require(manifest.backupFormatVersion in 1..2 && manifest.databaseSchemaVersion in 1..4) {
                 "备份版本不受支持，请使用兼容的客户端"
             }
             val snapshot = EntityMappers.json.decodeFromString<FullDatabaseSnapshot>(payload.getValue(ENTRY_SNAPSHOT_JSON).decodeToString())

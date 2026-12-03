@@ -16,6 +16,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.util.zip.ZipEntry
@@ -31,7 +33,8 @@ data class SeedWordbookEnvelope(
     val author: String = "FreeMOMO User",
     val license: String = "Custom",
     val sortOrder: Int = 100,
-    val words: List<VocabularyWord> = emptyList()
+    val words: List<VocabularyWord> = emptyList(),
+    val chaptersBySpelling: Map<String, String> = emptyMap()
 )
 
 /**
@@ -94,6 +97,7 @@ object WordbookFormatCodec {
         mapping: FieldMappingConfig
     ): WordbookImportPreview {
         val valid = LinkedHashMap<String, VocabularyWord>()
+        val chapters = mutableMapOf<String, String>()
         val errors = mutableListOf<String>()
         var duplicates = 0
         var detectedCharset = "ZIP/UTF-8"
@@ -115,6 +119,7 @@ object WordbookFormatCodec {
                                 duplicates++
                             } else {
                                 valid[key] = w
+                                sub.chaptersBySpelling[key]?.let { chapters[key] = it }
                             }
                         }
                         duplicates += sub.duplicateWordsCount
@@ -135,6 +140,7 @@ object WordbookFormatCodec {
             suggestedBookName = suggestedName,
             headers = headers,
             validWords = valid.values.toList(),
+            chaptersBySpelling = chapters,
             duplicateWordsCount = duplicates,
             invalidRows = errors
         )
@@ -147,6 +153,7 @@ object WordbookFormatCodec {
         format: WordbookImportFormat,
         existingSpellingsLower: Set<String>
     ): WordbookImportPreview {
+        val chapters = mutableMapOf<String, String>()
         val errors = mutableListOf<String>()
         val dedup = LinkedHashMap<String, VocabularyWord>()
         var duplicates = 0
@@ -159,6 +166,11 @@ object WordbookFormatCodec {
                 is JsonObject -> {
                     root["name"]?.jsonPrimitive?.content?.takeIf { it.isNotBlank() }?.let {
                         resolvedBookName = it
+                    }
+                    (root["chaptersBySpelling"] as? JsonObject)?.forEach { (spelling, value) ->
+                        (value as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                            chapters[spelling.lowercase()] = it
+                        }
                     }
                     root["words"]?.jsonArray ?: JsonArray(emptyList())
                 }
@@ -195,6 +207,8 @@ object WordbookFormatCodec {
                     }
 
                     val key = wordObj.word.lowercase()
+                    ((obj["chapter"] ?: obj["chapterName"]) as? JsonPrimitive)?.contentOrNull
+                        ?.trim()?.takeIf { it.isNotEmpty() }?.let { chapters[key] = it }
                     if (dedup.containsKey(key) || existingSpellingsLower.contains(key)) {
                         duplicates++
                     }
@@ -215,6 +229,7 @@ object WordbookFormatCodec {
             suggestedBookName = resolvedBookName,
             headers = listOf("word", "phoneticUk", "phoneticUs", "chineseDefinition", "examples"),
             validWords = dedup.values.toList(),
+            chaptersBySpelling = chapters,
             duplicateWordsCount = duplicates,
             invalidRows = errors
         )
@@ -268,8 +283,10 @@ object WordbookFormatCodec {
         val rootsIdx = findColIndex(mapping.rootsColumn, "roots", "rootsAndAffixes", "mnemonic", "词根", "助记")
         val diffIdx = findColIndex(mapping.difficultyColumn, "difficulty", "collins", "难度")
         val tagsIdx = findColIndex(mapping.tagsColumn, "tags", "tag", "标签")
+        val chapterIdx = findColIndex("chapter", "chapterName", "unit", "章节", "单元")
         val exchangeIdx = findColIndex("exchange", "inflections", "词形")
 
+        val chapters = mutableMapOf<String, String>()
         val dedup = LinkedHashMap<String, VocabularyWord>()
         val errors = mutableListOf<String>()
         var duplicates = 0
@@ -304,6 +321,7 @@ object WordbookFormatCodec {
 
             val tags = cols.getOrNull(tagsIdx)?.split(Regex("[,;\\s]+"))?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
             val key = spelling.lowercase()
+            cols.getOrNull(chapterIdx)?.trim()?.takeIf { it.isNotEmpty() }?.let { chapters[key] = it }
             if (dedup.containsKey(key) || existingSpellingsLower.contains(key)) {
                 duplicates++
             }
@@ -330,6 +348,7 @@ object WordbookFormatCodec {
             suggestedBookName = suggestedName,
             headers = headers,
             validWords = dedup.values.toList(),
+            chaptersBySpelling = chapters,
             duplicateWordsCount = duplicates,
             invalidRows = errors
         )
@@ -445,7 +464,8 @@ object WordbookFormatCodec {
     fun exportWords(
         bookName: String,
         words: List<VocabularyWord>,
-        format: WordbookImportFormat
+        format: WordbookImportFormat,
+        chaptersBySpelling: Map<String, String> = emptyMap()
     ): ByteArray {
         return when (format) {
             WordbookImportFormat.JSON, WordbookImportFormat.CUSTOM_FREEMOMO -> {
@@ -453,7 +473,8 @@ object WordbookFormatCodec {
                     id = "export_${System.currentTimeMillis()}",
                     name = bookName,
                     category = "CUSTOM",
-                    words = words
+                    words = words,
+                    chaptersBySpelling = chaptersBySpelling
                 )
                 EntityMappers.prettyJson.encodeToString(envelope).toByteArray(Charsets.UTF_8)
             }
@@ -476,7 +497,7 @@ object WordbookFormatCodec {
                 val baos = ByteArrayOutputStream()
                 ZipOutputStream(baos).use { zos ->
                     zos.putNextEntry(ZipEntry("wordbook.json"))
-                    zos.write(exportWords(bookName, words, WordbookImportFormat.JSON))
+                    zos.write(exportWords(bookName, words, WordbookImportFormat.JSON, chaptersBySpelling))
                     zos.closeEntry()
 
                     zos.putNextEntry(ZipEntry("wordbook.csv"))

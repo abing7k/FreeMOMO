@@ -39,3 +39,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Bundled pronunciation audio
+
+FreeMOMO generated pronunciations for its seed wordbooks and the audio preview from its own text using [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (US and UK voices) and encoded the resulting clips with FFmpeg. The Android application bundles the generated audio clips. The generator and encoder are build-time tools. See `Android/tools/generate_seed_audio.py` for the reproduction script.

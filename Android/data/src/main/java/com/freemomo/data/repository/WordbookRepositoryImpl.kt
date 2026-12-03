@@ -99,24 +99,40 @@ class WordbookRepositoryImpl @Inject constructor(
                 }
             }
 
-    override fun observeWordChoices(bookId: String): Flow<List<WordChoice>> =
+    override fun observeWordChoices(bookId: String?): Flow<List<WordChoice>> =
         wordbookDao.observeWordChoices(bookId).map { rows ->
             rows.map { row ->
                 WordChoice(
-                    row.wordId, row.word, row.chineseDefinition, row.isSelected, row.isLearned,
+                    row.wordId, row.word, row.chineseDefinition, row.chapter, row.isSelected, row.isLearned,
                     row.isMastered, row.isSuspended, row.isMistake, row.dueAt
                 )
             }
         }
 
-    override suspend fun selectNewWords(bookId: String, wordIds: Set<String>) {
+    override suspend fun selectNewWords(bookId: String, wordIds: Set<String>): Int =
         database.withTransaction {
-            val selected = wordbookDao.getWordIdsInBook(bookId)
-                .filter { it in wordIds }
-                .map(::SelectedWordEntity)
-            wordbookDao.addSelections(selected)
+            val eligible = wordbookDao.getUnselectedWordIds(bookId).toHashSet()
+            val selected = wordIds.filter { it in eligible }
+            wordbookDao.addSelections(selected.map(::SelectedWordEntity))
+            if (selected.isNotEmpty()) settingsRepository.updateSettings { it.copy(activeWordbookId = bookId) }
+            selected.size
         }
-    }
+
+    override suspend fun autoSelectNewWords(bookId: String, now: Instant): Int =
+        database.withTransaction {
+            val settings = settingsRepository.getSettings()
+            val day = StudyDayCalculator.logicalDate(now, settings.dayRolloverHour)
+            val stats = database.studyRecordDao().getDailyStatistics(day.toString())
+            val due = memoryDao.getDueMemoryStates(StudyDayCalculator.endOfStudyDay(day, settings.dayRolloverHour).toEpochMilli()).size
+            val scheduledReviews = if (settings.unlimitedDailyReviews) due else
+                due.coerceAtMost((settings.maxDailyReviews - (stats?.reviewWordsCount ?: 0)).coerceAtLeast(0))
+            val slots = settings.unfilledNewWordSlots(
+                stats?.newWordsCount ?: 0, stats?.reviewWordsCount ?: 0, scheduledReviews, wordbookDao.countPendingWords()
+            )
+            val eligible = wordbookDao.getUnselectedWordIds(bookId)
+            val selected = (if (settings.randomAutoSelection) eligible.shuffled() else eligible).take(slots)
+            selectNewWords(bookId, selected.toSet())
+        }
 
     override suspend fun deselectNewWord(wordId: String) {
         database.withTransaction {
@@ -222,6 +238,7 @@ class WordbookRepositoryImpl @Inject constructor(
                     WordbookWordCrossRef(
                         wordbookId = bookId,
                         wordId = w.id,
+                        chapterName = envelope.chaptersBySpelling[w.word.lowercase()] ?: "默认章节",
                         sortOrder = idx.toDouble(),
                         addedAtEpochMs = now
                     )
@@ -454,10 +471,12 @@ class WordbookRepositoryImpl @Inject constructor(
             )
             wordbookDao.upsertWordbook(bookEntity)
 
-            val refs = distinctIds.mapIndexed { index, wid ->
+            val words = distinctIds.mapNotNull { wordDao.getWordById(it)?.toDomain() }
+            val refs = words.mapIndexed { index, word ->
                 WordbookWordCrossRef(
                     wordbookId = bookId,
-                    wordId = wid,
+                    wordId = word.id,
+                    chapterName = preview.chaptersBySpelling[word.word.lowercase()] ?: "默认章节",
                     sortOrder = index.toDouble(),
                     addedAtEpochMs = now
                 )
@@ -469,7 +488,8 @@ class WordbookRepositoryImpl @Inject constructor(
                 name = finalName,
                 category = category.name,
                 description = bookEntity.description,
-                words = distinctIds.mapNotNull { wordDao.getWordById(it)?.toDomain() }
+                words = words,
+                chaptersBySpelling = preview.chaptersBySpelling
             )
             recordSyncEvent("WORDBOOK_BUNDLE", bookId, "UPSERT", EntityMappers.json.encodeToString(envelope), now)
         }
@@ -489,12 +509,16 @@ class WordbookRepositoryImpl @Inject constructor(
         format: WordbookImportFormat,
         wordbookId: String?
     ): ByteArray {
+        var chapters = emptyMap<String, String>()
         val (title, words) = when (scope) {
             ExportScope.ALL_WORDBOOKS -> "FreeMOMO_All_Words" to wordDao.getAllWords().map { it.toDomain() }
             ExportScope.SINGLE_WORDBOOK -> {
                 val targetId = wordbookId ?: settingsRepository.getSettings().activeWordbookId
                 val book = wordbookDao.getWordbookById(targetId)
-                (book?.name ?: "FreeMOMO_Wordbook") to wordbookDao.getWordsForBook(targetId).map { it.toDomain() }
+                val entries = wordbookDao.getWordsForBook(targetId)
+                val chapterById = wordbookDao.getCrossRefsForBook(targetId).associate { it.wordId to it.chapterName }
+                chapters = entries.associate { it.word.lowercase() to (chapterById[it.id] ?: "默认章节") }
+                (book?.name ?: "FreeMOMO_Wordbook") to entries.map { it.toDomain() }
             }
             ExportScope.CUSTOM_WORDS -> "FreeMOMO_Custom_Words" to wordDao.getCustomWords().map { it.toDomain() }
             ExportScope.MISTAKE_BOOK -> {
@@ -510,7 +534,7 @@ class WordbookRepositoryImpl @Inject constructor(
                 "FreeMOMO_Mastered_Words" to items
             }
         }
-        return WordbookFormatCodec.exportWords(title, words, format)
+        return WordbookFormatCodec.exportWords(title, words, format, chapters)
     }
 
     private suspend fun recordSyncEvent(

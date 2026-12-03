@@ -33,6 +33,9 @@ interface WordDao {
     @Query("SELECT * FROM words WHERE id = :wordId LIMIT 1")
     suspend fun getWordById(wordId: String): WordEntity?
 
+    @Query("SELECT * FROM words WHERE id IN (:ids)")
+    suspend fun getWordsByIds(ids: List<String>): List<WordEntity>
+
     @Query("SELECT * FROM words WHERE LOWER(word) = LOWER(:spelling) LIMIT 1")
     suspend fun getWordBySpelling(spelling: String): WordEntity?
 
@@ -84,6 +87,7 @@ data class WordChoiceRow(
     val wordId: String,
     val word: String,
     val chineseDefinition: String,
+    val chapter: String,
     val isSelected: Boolean,
     val isLearned: Boolean,
     val isMastered: Boolean,
@@ -91,6 +95,11 @@ data class WordChoiceRow(
     val isMistake: Boolean,
     val dueAt: Long?
 )
+
+private const val PENDING_WORD_COUNT = """
+    SELECT COUNT(*) FROM selected_words s JOIN words w ON s.wordId = w.id
+    LEFT JOIN memory_states m ON m.wordId = w.id WHERE m.wordId IS NULL
+"""
 
 @Dao
 interface WordbookDao {
@@ -123,26 +132,47 @@ interface WordbookDao {
     fun observeProgress(dueBefore: Long): Flow<List<WordbookProgressRow>>
 
     @Query("""
-        SELECT w.id AS wordId, w.word, w.chineseDefinition,
+        SELECT w.id AS wordId, w.word, w.chineseDefinition, COALESCE(bw.chapterName, '默认章节') AS chapter,
             (m.wordId IS NOT NULL OR s.wordId IS NOT NULL) AS isSelected,
             (m.wordId IS NOT NULL) AS isLearned,
             COALESCE(m.isMastered, 0) AS isMastered,
             COALESCE(m.isSuspended, 0) AS isSuspended,
             (mistake.wordId IS NOT NULL) AS isMistake, m.nextReviewAtEpochMs AS dueAt
-        FROM wordbook_words bw
-        JOIN words w ON w.id = bw.wordId
+        FROM words w
+        LEFT JOIN wordbook_words bw ON w.id = bw.wordId
         LEFT JOIN memory_states m ON m.wordId = w.id
         LEFT JOIN selected_words s ON s.wordId = w.id
         LEFT JOIN mistake_words mistake ON mistake.wordId = w.id AND mistake.isResolved = 0
-        WHERE bw.wordbookId = :bookId ORDER BY bw.sortOrder, w.word
+        WHERE (:bookId IS NULL OR bw.wordbookId = :bookId)
+        GROUP BY w.id ORDER BY MIN(bw.sortOrder), w.word
     """)
-    fun observeWordChoices(bookId: String): Flow<List<WordChoiceRow>>
+    fun observeWordChoices(bookId: String?): Flow<List<WordChoiceRow>>
 
-    @Query("SELECT * FROM selected_words")
+    @Query("SELECT * FROM selected_words ORDER BY rowid")
     suspend fun getSelections(): List<SelectedWordEntity>
 
-    @Query("SELECT wordId FROM wordbook_words WHERE wordbookId = :bookId")
-    suspend fun getWordIdsInBook(bookId: String): List<String>
+    @Query("""
+        SELECT w.id FROM wordbook_words bw JOIN words w ON w.id = bw.wordId
+        LEFT JOIN selected_words s ON s.wordId = w.id
+        LEFT JOIN memory_states m ON m.wordId = w.id
+        WHERE bw.wordbookId = :bookId AND s.wordId IS NULL AND m.wordId IS NULL
+        ORDER BY bw.sortOrder, w.word
+    """)
+    suspend fun getUnselectedWordIds(bookId: String): List<String>
+
+    @Query(PENDING_WORD_COUNT)
+    fun observePendingWordCount(): Flow<Int>
+
+    @Query(PENDING_WORD_COUNT)
+    suspend fun countPendingWords(): Int
+
+    @Query("""
+        SELECT COALESCE(
+            MAX(CASE WHEN wordbookId = :preferredBookId THEN wordbookId END),
+            MIN(wordbookId), ''
+        ) FROM wordbook_words WHERE wordId = :wordId
+    """)
+    suspend fun getBookIdForWord(wordId: String, preferredBookId: String): String
 
     @Query("SELECT COUNT(*) FROM (SELECT wordId FROM selected_words UNION SELECT wordId FROM memory_states)")
     fun observePlannedWordCount(): Flow<Int>
@@ -155,6 +185,9 @@ interface WordbookDao {
 
     @Query("SELECT * FROM wordbook_words")
     suspend fun getAllCrossRefs(): List<WordbookWordCrossRef>
+
+    @Query("SELECT * FROM wordbook_words WHERE wordbookId = :bookId")
+    suspend fun getCrossRefsForBook(bookId: String): List<WordbookWordCrossRef>
 
     @Query("SELECT COUNT(*) FROM wordbooks")
     suspend fun countWordbooks(): Int
@@ -186,17 +219,13 @@ interface WordbookDao {
 
     @Query(
         """
-        SELECT w.* FROM words w
-        INNER JOIN wordbook_words bw ON w.id = bw.wordId
-        JOIN selected_words s ON s.wordId = w.id
+        SELECT w.* FROM selected_words s JOIN words w ON w.id = s.wordId
         LEFT JOIN memory_states ms ON w.id = ms.wordId
-        WHERE bw.wordbookId = :wordbookId
-          AND ms.wordId IS NULL
-        ORDER BY bw.sortOrder ASC
-        LIMIT :limit
+        WHERE ms.wordId IS NULL
+        ORDER BY s.rowid
         """
     )
-    suspend fun getUnlearnedWordsForBook(wordbookId: String, limit: Int): List<WordEntity>
+    suspend fun getPendingWords(): List<WordEntity>
 
     @Query("DELETE FROM wordbook_words WHERE wordbookId = :wordbookId")
     suspend fun deleteCrossRefsForBook(wordbookId: String)
@@ -281,6 +310,9 @@ interface StudyRecordDao {
 
     @Query("SELECT COUNT(*) FROM review_records")
     suspend fun countReviewRecords(): Int
+
+    @Query("SELECT COUNT(*) FROM review_records")
+    fun observeReviewCount(): Flow<Int>
 
     @Query("SELECT COUNT(*) FROM learning_records")
     suspend fun countLearningRecords(): Int

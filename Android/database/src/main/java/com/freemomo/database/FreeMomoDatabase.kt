@@ -42,7 +42,7 @@ import com.freemomo.database.entity.WordbookWordCrossRef
         SyncChangeLogEntity::class,
         SelectedWordEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class FreeMomoDatabase : RoomDatabase() {
@@ -109,9 +109,22 @@ abstract class FreeMomoDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_settings ADD COLUMN combinedDailyGoal INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE user_settings ADD COLUMN showReviewIntervals INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE user_settings ADD COLUMN allowVagueCompletion INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE user_settings ADD COLUMN speechRate REAL NOT NULL DEFAULT 1.0")
+                db.execSQL("ALTER TABLE user_settings ADD COLUMN audioBeforeCount INTEGER NOT NULL DEFAULT -1")
+                db.execSQL("ALTER TABLE user_settings ADD COLUMN audioAfterCount INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE user_settings ADD COLUMN sentenceAudio INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE user_settings ADD COLUMN randomAutoSelection INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun build(context: Context): FreeMomoDatabase =
             Room.databaseBuilder(context, FreeMomoDatabase::class.java, DATABASE_NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                 .build()
     }

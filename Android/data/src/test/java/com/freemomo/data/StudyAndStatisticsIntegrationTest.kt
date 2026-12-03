@@ -77,6 +77,52 @@ class StudyAndStatisticsIntegrationTest {
     }
 
     @Test
+    fun bookSelection_preservesGlobalPlanAndOrder_andAutoSelectionFillsOnlyAvailableSlots() = runTest {
+        val first = wordbookRepo.createCustomWordbook("第一本", "")
+        val second = wordbookRepo.createCustomWordbook("第二本", "")
+        val time = Instant.parse("2026-12-03T14:10:00Z")
+        fun word(name: String) = VocabularyWord(id = name, word = name, chineseDefinition = "释义")
+        for (name in listOf("apple", "bear", "chair")) wordbookRepo.saveCustomWord(word(name), first)
+        for (name in listOf("apple", "desk", "eagle")) wordbookRepo.saveCustomWord(word(name), second)
+        settingsRepo.updateSettings { it.copy(activeWordbookId = first, dailyNewWordsGoal = 3) }
+
+        // Browsing a book never switches the active book.
+        assertEquals(3, wordbookRepo.observeWordChoices(second).first().size)
+        assertEquals(first, settingsRepo.getSettings().activeWordbookId)
+        assertEquals(2, wordbookRepo.selectNewWords(first, linkedSetOf("chair", "apple")))
+        assertTrue(wordbookRepo.observeWordChoices(second).first().single { it.wordId == "apple" }.isSelected)
+
+        settingsRepo.updateSettings { it.copy(activeWordbookId = second) }
+        assertEquals(1, wordbookRepo.autoSelectNewWords(second, time))
+        assertEquals(0, wordbookRepo.autoSelectNewWords(second, time))
+        assertEquals(
+            listOf("chair", "apple", "desk"),
+            studyAndStatsRepo.buildStudySessionQueue(now = time).map { it.snapshot.word.id }
+        )
+
+        settingsRepo.updateSettings { it.copy(dailyNewWordsGoal = 1, combinedDailyGoal = true) }
+        assertEquals(0, wordbookRepo.autoSelectNewWords(second, time))
+        // Explicitly selected words are learned even after reducing the future selection target.
+        assertEquals(3, studyAndStatsRepo.buildStudySessionQueue(now = time).size)
+        assertEquals(1, wordbookRepo.selectNewWords(second, setOf("eagle", "bear")))
+        assertEquals(4, studyAndStatsRepo.buildStudySessionQueue(now = time).size)
+    }
+
+    @Test
+    fun vagueCompletion_requiresReappearanceAndPreservesFirstFeedback() = runTest {
+        val bookId = wordbookRepo.createCustomWordbook("复习测试", "")
+        wordbookRepo.saveCustomWord(VocabularyWord("w_word", "word", chineseDefinition = "单词"), bookId)
+        wordbookRepo.selectNewWords(bookId, setOf("w_word"))
+        settingsRepo.updateSettings { it.copy(allowVagueCompletion = true) }
+        val time = Instant.parse("2026-12-03T14:10:00Z")
+        val first = studyAndStatsRepo.buildStudySessionQueue(now = time).single()
+        val repeated = requireNotNull(studyAndStatsRepo.submitCardFeedback(first, ReviewRating.VAGUE, 400, 800, time))
+        assertEquals(1, repeated.intraSessionAttempts)
+        assertNull(studyAndStatsRepo.submitCardFeedback(repeated, ReviewRating.VAGUE, 400, 800, time.plusSeconds(10)))
+        assertEquals(ReviewRating.VAGUE, studyAndStatsRepo.getReviewHistoryForWord("w_word").single().rating)
+    }
+
+    @Test
     fun unlimitedDailyNewWordsQuota_buildsFullUnrestrictedQueueOffline() = runTest {
         val bookId = wordbookRepo.createCustomWordbook("海量冲刺词书", "验证无上限词量规划", WordbookCategory.CUSTOM)
         for (i in 1..120) {

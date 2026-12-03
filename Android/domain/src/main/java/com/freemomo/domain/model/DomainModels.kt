@@ -88,6 +88,7 @@ data class WordChoice(
     val wordId: String,
     val word: String,
     val definition: String,
+    val chapter: String,
     val isSelected: Boolean,
     val isLearned: Boolean,
     val isMastered: Boolean,
@@ -126,8 +127,31 @@ data class UserLearningSettings(
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val personalMemoryFactor: Double = 1.0,
     val targetRetention: Double = 0.86,
+    val combinedDailyGoal: Boolean = false,
+    val showReviewIntervals: Boolean = true,
+    val allowVagueCompletion: Boolean = false,
+    val speechRate: Float = 1f,
+    val audioBeforeCount: Int = -1,
+    val audioAfterCount: Int = 0,
+    val sentenceAudio: Boolean = true,
+    val randomAutoSelection: Boolean = false,
     val updatedAtEpochMs: Long = 0L
-)
+) {
+    val beforeAnswerRepeats: Int
+        get() = if (audioBeforeCount < 0) if (autoPlayAudio) 1 else 0 else audioBeforeCount.coerceIn(0, 3)
+
+    fun estimatedNewWordsPerDay(averageNewWords: Double, due: Int): Int =
+        if (combinedDailyGoal && averageNewWords >= 1.0) {
+            minOf(dailyNewWordsGoal.coerceAtLeast(0), averageNewWords.toInt())
+        } else {
+            unfilledNewWordSlots(studiedNew = 0, reviewed = 0, due = due, pending = 0)
+        }
+
+    fun unfilledNewWordSlots(studiedNew: Int, reviewed: Int, due: Int, pending: Int): Int {
+        val reviewLoad = if (combinedDailyGoal) reviewed.toLong() + due else 0L
+        return (dailyNewWordsGoal.toLong() - studiedNew - pending - reviewLoad).coerceIn(0, Int.MAX_VALUE.toLong()).toInt()
+    }
+}
 
 data class WordMemorySnapshot(
     val word: VocabularyWord,
@@ -175,7 +199,8 @@ data class TodayDashboardOverview(
     val avgDailyNewWords: Double,
     val avgDailyReviews: Double,
     val favoritesCount: Int,
-    val mistakeWordsCount: Int
+    val mistakeWordsCount: Int,
+    val newWordsToSelect: Int = 0
 )
 
 @Serializable
@@ -249,7 +274,8 @@ data class WordbookImportPreview(
     val headers: List<String>,
     val validWords: List<VocabularyWord>,
     val duplicateWordsCount: Int,
-    val invalidRows: List<String>
+    val invalidRows: List<String>,
+    val chaptersBySpelling: Map<String, String> = emptyMap()
 )
 
 @Serializable

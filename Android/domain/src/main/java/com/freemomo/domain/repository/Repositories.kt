@@ -32,8 +32,9 @@ interface SettingsRepository {
 
 interface WordbookRepository {
     fun observeWordbooks(): Flow<List<WordbookSummary>>
-    fun observeWordChoices(bookId: String): Flow<List<WordChoice>>
-    suspend fun selectNewWords(bookId: String, wordIds: Set<String>)
+    fun observeWordChoices(bookId: String?): Flow<List<WordChoice>>
+    suspend fun selectNewWords(bookId: String, wordIds: Set<String>): Int
+    suspend fun autoSelectNewWords(bookId: String, now: Instant = Instant.now()): Int
     suspend fun deselectNewWord(wordId: String)
     fun observeFavorites(): Flow<List<WordMemorySnapshot>>
     fun observeMistakeWords(): Flow<List<WordMemorySnapshot>>
@@ -92,6 +93,8 @@ interface StudyRepository {
         studyDurationMs: Long = 0L,
         now: Instant = Instant.now()
     )
+
+    fun observeReviewCount(): Flow<Int>
 
     suspend fun getReviewHistoryForWord(wordId: String): List<WordReviewLogItem>
 }

@@ -87,6 +87,16 @@ fun StudyTabRootScreen(
     val dashboard by viewModel.dashboardState.collectAsStateWithLifecycle()
     val settings by viewModel.settingsState.collectAsStateWithLifecycle()
     val session by viewModel.sessionState.collectAsStateWithLifecycle()
+    val audioError by viewModel.audioError.collectAsStateWithLifecycle()
+
+    audioError?.let { message ->
+        AlertDialog(
+            onDismissRequest = viewModel::clearAudioError,
+            title = { Text("无法发音") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = viewModel::clearAudioError) { Text("知道了") } }
+        )
+    }
 
     session.error?.let { message ->
         AlertDialog(
@@ -102,6 +112,8 @@ fun StudyTabRootScreen(
             sessionState = session,
             studyMode = settings.studyMode,
             preferUsPronunciation = settings.preferUsPronunciation,
+            showReviewIntervals = settings.showReviewIntervals,
+            sentenceAudio = settings.sentenceAudio,
             onBack = viewModel::exitSession,
             onReveal = viewModel::revealCard,
             onToggleExampleZh = viewModel::toggleExampleChinese,
@@ -117,6 +129,10 @@ fun StudyTabRootScreen(
             overview = dashboard,
             dailyGoal = settings.dailyNewWordsGoal,
             studyMode = settings.studyMode,
+            combinedDailyGoal = settings.combinedDailyGoal,
+            estimatedDailyNewWords = settings.estimatedNewWordsPerDay(
+                dashboard?.avgDailyNewWords ?: 0.0, dashboard?.dueReviewsCount ?: 0
+            ),
             sessionCompleted = session.sessionCompletedBanner,
             onStartMixedSession = {
                 if (dashboard?.let { it.dueReviewsCount == 0 && it.remainingNewWordsToday == 0 &&
@@ -147,7 +163,9 @@ fun HomeDashboardScreen(
     onStartReviewOnly: () -> Unit,
     onStartNewOnly: () -> Unit,
     onStartMistakeDrill: () -> Unit,
-    onOpenWordbooks: () -> Unit
+    onOpenWordbooks: () -> Unit,
+    combinedDailyGoal: Boolean = false,
+    estimatedDailyNewWords: Int = dailyGoal
 ) {
     val extColors = LocalFreeMomoColors.current
     LazyColumn(
@@ -270,7 +288,7 @@ fun HomeDashboardScreen(
                                 style = MaterialTheme.typography.titleMedium
                             )
                             Text(
-                                text = "${studyMode.label}模式 · 每日新词 $dailyGoal 词",
+                                text = "${studyMode.label}模式 · ${if (combinedDailyGoal) "每日总量" else "每日新词"} $dailyGoal 词",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -292,8 +310,11 @@ fun HomeDashboardScreen(
                             .clip(RoundedCornerShape(4.dp))
                     )
 
+                    val estimate = if (book != null && book.unlearnedWords > 0 && estimatedDailyNewWords > 0) {
+                        " · 预计 ${book.estimatedDaysToFinish(estimatedDailyNewWords)} 天完成"
+                    } else ""
                     Text(
-                        text = "已规划 ${book?.learnedWords ?: 0} / ${book?.totalWords ?: 0} 词  ·  已熟知 ${book?.masteredWords ?: 0} 词  ·  预计 ${book?.estimatedDaysToFinish(dailyGoal) ?: 0} 天完成",
+                        text = "已规划 ${book?.selectedWords ?: 0} / ${book?.totalWords ?: 0} 词 · 已熟知 ${book?.masteredWords ?: 0} 词$estimate",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -376,6 +397,8 @@ fun StudySessionCardScreen(
     sessionState: ActiveStudySessionUiState,
     studyMode: StudyMode,
     preferUsPronunciation: Boolean = true,
+    showReviewIntervals: Boolean = true,
+    sentenceAudio: Boolean = true,
     onBack: () -> Unit,
     onReveal: () -> Unit,
     onToggleExampleZh: () -> Unit,
@@ -521,8 +544,10 @@ fun StudySessionCardScreen(
                                                     color = MaterialTheme.colorScheme.onSurface,
                                                     modifier = Modifier.weight(1f)
                                                 )
-                                                IconButton(
-                                                    onClick = { onSpeakUs(example.english) },
+                                                if (sentenceAudio) IconButton(
+                                                    onClick = {
+                                                        if (preferUsPronunciation) onSpeakUs(example.english) else onSpeakUk(example.english)
+                                                    },
                                                     modifier = Modifier.size(34.dp)
                                                 ) {
                                                     Icon(
@@ -645,9 +670,9 @@ fun StudySessionCardScreen(
         }
 
         if (revealed) {
-            val knownLabel = card.ratingPreviews[ReviewRating.KNOWN]?.displayLabel ?: "4 天后"
-            val vagueLabel = card.ratingPreviews[ReviewRating.VAGUE]?.displayLabel ?: "今日 / 2 天后"
-            val forgotLabel = card.ratingPreviews[ReviewRating.FORGOT]?.displayLabel ?: "今日 / 1 天后"
+            val knownLabel = card.ratingPreviews[ReviewRating.KNOWN]?.displayLabel ?: ""
+            val vagueLabel = card.ratingPreviews[ReviewRating.VAGUE]?.displayLabel ?: ""
+            val forgotLabel = card.ratingPreviews[ReviewRating.FORGOT]?.displayLabel ?: ""
 
             Surface(
                 shadowElevation = 2.dp,
@@ -661,7 +686,7 @@ fun StudySessionCardScreen(
                 ) {
                     RatingActionButton(
                         title = "认识",
-                        subtitle = knownLabel,
+                        subtitle = if (showReviewIntervals) knownLabel else "",
                         backgroundColor = extColors.feedbackKnown,
                         darkTheme = extColors.isDark,
                         modifier = Modifier.weight(1f).testTag("btn_rating_known"),
@@ -673,7 +698,7 @@ fun StudySessionCardScreen(
                     )
                     RatingActionButton(
                         title = "模糊",
-                        subtitle = vagueLabel,
+                        subtitle = if (showReviewIntervals) vagueLabel else "",
                         backgroundColor = extColors.feedbackVague,
                         darkTheme = extColors.isDark,
                         modifier = Modifier.weight(1f).testTag("btn_rating_vague"),
@@ -685,7 +710,7 @@ fun StudySessionCardScreen(
                     )
                     RatingActionButton(
                         title = "忘记",
-                        subtitle = forgotLabel,
+                        subtitle = if (showReviewIntervals) forgotLabel else "",
                         backgroundColor = extColors.feedbackForgot,
                         darkTheme = extColors.isDark,
                         modifier = Modifier.weight(1f).testTag("btn_rating_forgot"),
@@ -835,17 +860,17 @@ private fun StudyCardHeader(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (preferUsPronunciation && word.phoneticUs.isNotBlank()) {
+            if (preferUsPronunciation) {
                 PhoneticAudioChip(
                     tag = "美",
-                    phonetic = if (showSpelling) "[${word.phoneticUs}]" else "发音",
+                    phonetic = if (showSpelling && word.phoneticUs.isNotBlank()) "[${word.phoneticUs}]" else "发音",
                     foreground = extColors.headerForeground,
                     onClick = onSpeakUs
                 )
             } else {
                 PhoneticAudioChip(
                     tag = "英",
-                    phonetic = if (showSpelling) "[${word.phoneticUk}]" else "发音",
+                    phonetic = if (showSpelling && word.phoneticUk.isNotBlank()) "[${word.phoneticUk}]" else "发音",
                     foreground = extColors.headerForeground,
                     onClick = onSpeakUk
                 )

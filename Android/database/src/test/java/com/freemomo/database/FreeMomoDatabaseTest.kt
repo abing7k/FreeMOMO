@@ -199,7 +199,7 @@ class FreeMomoDatabaseTest {
     }
 
     @Test
-    fun migration1To3_preservesLegacyDataAndAddsSelections() = runTest {
+    fun migration1To4_preservesLegacyDataAndAddsSelections() = runTest {
         val dbFile = File(context.cacheDir, "migration_v1_to_v2_test.db")
         if (dbFile.exists()) dbFile.delete()
 
@@ -442,7 +442,7 @@ class FreeMomoDatabaseTest {
         }
 
         val migratedDb = Room.databaseBuilder(context, FreeMomoDatabase::class.java, dbFile.absolutePath)
-            .addMigrations(FreeMomoDatabase.MIGRATION_1_2, FreeMomoDatabase.MIGRATION_2_3)
+            .addMigrations(FreeMomoDatabase.MIGRATION_1_2, FreeMomoDatabase.MIGRATION_2_3, FreeMomoDatabase.MIGRATION_3_4)
             .allowMainThreadQueries()
             .build()
 

@@ -78,12 +78,13 @@ fun ProfileAndSettingsScreen(
     viewModel: ProfileAndDataViewModel,
     onOpenDataManagement: () -> Unit,
     onOpenFavorites: () -> Unit,
-    onOpenMistakeBook: () -> Unit
+    onOpenMistakeBook: () -> Unit,
+    onOpenMemorySettings: () -> Unit,
+    onOpenPronunciationSettings: () -> Unit
 ) {
     val overview by viewModel.overview.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val webDav by viewModel.webDavConfig.collectAsStateWithLifecycle()
-    var showAlgoInfoDialog by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
     LazyColumn(
@@ -200,31 +201,6 @@ fun ProfileAndSettingsScreen(
                     PreferenceGroup("默认记忆模式") {
                         ChoiceRow(StudyMode.entries, settings.studyMode, { it.label }, viewModel::setStudyMode)
                     }
-                    PreferenceGroup("默认发音口音") {
-                        ChoiceRow(
-                            options = listOf(false, true),
-                            selectedOption = settings.preferUsPronunciation,
-                            label = { if (it) "美音 US" else "英音 UK" },
-                            onSelect = viewModel::setAccentUs
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "卡片自动离线朗读",
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodyLarge
-                        )
-                        Switch(
-                            checked = settings.autoPlayAudio,
-                            onCheckedChange = viewModel::setAutoPlayAudio
-                        )
-                    }
-
                     PreferenceGroup("每日刷新时间（凌晨跨日）") {
                         ChoiceRow(
                             options = listOf(0, 2, 4),
@@ -236,9 +212,15 @@ fun ProfileAndSettingsScreen(
 
                     HorizontalDivider()
                     NavEntryRow(
-                        title = "SSP-MMC 算法说明",
-                        subtitle = "个人自适应记忆因子 θ = %.2f · KDD 2022 MIT 公开模型".format(settings.personalMemoryFactor),
-                        onClick = { showAlgoInfoDialog = true }
+                        title = "发音设置",
+                        subtitle = "口音、速度与自动发音",
+                        onClick = onOpenPronunciationSettings
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    NavEntryRow(
+                        title = "记忆算法",
+                        subtitle = "当日学习规则与 SSP-MMC 研究",
+                        onClick = onOpenMemorySettings
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     NavEntryRow(
@@ -281,23 +263,6 @@ fun ProfileAndSettingsScreen(
         }
     }
 
-    if (showAlgoInfoDialog) {
-        AlertDialog(
-            onDismissRequest = { showAlgoInfoDialog = false },
-            title = { Text("SSP-MMC + DHP 智能记忆引擎") },
-            text = {
-                Text(
-                    "FreeMOMO 以 MaiMemo 公开的 DHP + SSP-MMC 研究代码为核心算法参考，并用 Kotlin/JVM 独立实现。感谢 MaiMemo, Inc. 公开算法，也感谢论文作者 Ye、Su 和 Cao。\n\n" +
-                        "• DHP 使用半衰期和预测回忆率 R(t)=2^(-t/h) 更新单词记忆状态。首次学习时按公开公式初始化半衰期；\n" +
-                        "• 默认设置使用 SSP-MMC 策略间隔。“模糊”反馈、当日重现和个人记忆因子 θ（当前 %.2f）是 FreeMOMO 的适配扩展；\n".format(settings.personalMemoryFactor) +
-                        "• 本软件为独立开源实现，不包含墨墨商业客户端的私有加密矩阵、商业词库或联网服务。完整来源和许可见 THIRD_PARTY_NOTICES。"
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showAlgoInfoDialog = false }) { Text("了解") }
-            }
-        )
-    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

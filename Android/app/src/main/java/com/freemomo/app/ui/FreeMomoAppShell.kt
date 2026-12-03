@@ -77,6 +77,8 @@ object FreeMomoRoutes {
     const val FAVORITES = "favorites"
     const val MISTAKE_BOOK = "mistake_book"
     const val MASTERED_WORDS = "mastered_words"
+    const val MEMORY_SETTINGS = "memory_settings"
+    const val AUDIO_SETTINGS = "audio_settings"
     const val DATA_MANAGEMENT = "data_management"
 
     fun wordDetail(wordId: String) = "word_detail/$wordId"
@@ -160,12 +162,7 @@ fun FreeMomoAppShell() {
                             colors = freeMomoNavigationItemColors()
                         )
 
-                        val unlearnedBadge = dashboard?.let { overview ->
-                            overview.activeWordbook?.let { book ->
-                                (settings.dailyNewWordsGoal - overview.studiedNewToday - book.pendingSelectedWords)
-                                    .coerceIn(0, book.unselectedWords)
-                            }
-                        } ?: 0
+                        val unlearnedBadge = dashboard?.newWordsToSelect ?: 0
                         NavigationBarItem(
                             selected = currentRoute == FreeMomoRoutes.TAB_WORDBOOKS,
                             onClick = {
@@ -255,7 +252,8 @@ fun FreeMomoAppShell() {
                         dueReviewsCount = dashboard?.dueReviewsCount ?: 0,
                         remainingNewCount = dashboard?.remainingNewWordsToday ?: 0,
                         onOpenWordDetail = { wid -> navController.navigate(FreeMomoRoutes.wordDetail(wid)) },
-                        studiedNewToday = dashboard?.studiedNewToday ?: 0,
+                        newWordSlots = dashboard?.newWordsToSelect ?: 0,
+                        averageNewWords = dashboard?.avgDailyNewWords ?: 0.0,
                         onStartReview = { navController.navigate(FreeMomoRoutes.REVIEW_QUEUE) },
                         onStartNew = {
                             navController.navigate(FreeMomoRoutes.TAB_STUDY) {
@@ -277,7 +275,9 @@ fun FreeMomoAppShell() {
                         viewModel = profileViewModel,
                         onOpenDataManagement = { navController.navigate(FreeMomoRoutes.DATA_MANAGEMENT) },
                         onOpenFavorites = { navController.navigate(FreeMomoRoutes.FAVORITES) },
-                        onOpenMistakeBook = { navController.navigate(FreeMomoRoutes.MISTAKE_BOOK) }
+                        onOpenMistakeBook = { navController.navigate(FreeMomoRoutes.MISTAKE_BOOK) },
+                        onOpenMemorySettings = { navController.navigate(FreeMomoRoutes.MEMORY_SETTINGS) },
+                        onOpenPronunciationSettings = { navController.navigate(FreeMomoRoutes.AUDIO_SETTINGS) }
                     )
                 }
 
@@ -359,6 +359,14 @@ fun FreeMomoAppShell() {
                             wordbookViewModel.exportWordbookToAppFile(ExportScope.MASTERED_WORDS, WordbookImportFormat.JSON)
                         }
                     )
+                }
+
+                composable(FreeMomoRoutes.MEMORY_SETTINGS) {
+                    MemorySettingsScreen(profileViewModel) { navController.popBackStack() }
+                }
+
+                composable(FreeMomoRoutes.AUDIO_SETTINGS) {
+                    PronunciationSettingsScreen(profileViewModel) { navController.popBackStack() }
                 }
 
                 composable(FreeMomoRoutes.DATA_MANAGEMENT) {

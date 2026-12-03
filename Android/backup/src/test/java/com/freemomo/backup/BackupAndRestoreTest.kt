@@ -66,7 +66,11 @@ class BackupAndRestoreTest {
             UserLearningSettings(
                 activeWordbookId = "wb_custom_1",
                 dailyNewWordsGoal = 180,
-                personalMemoryFactor = 1.12
+                personalMemoryFactor = 1.12,
+                audioBeforeCount = 2,
+                audioAfterCount = 3,
+                combinedDailyGoal = true,
+                randomAutoSelection = true
             )
         )
         backupRepo = BackupRepositoryImpl(
@@ -166,6 +170,10 @@ class BackupAndRestoreTest {
         assertEquals(1, db.collectionDao().countActiveMistakes())
         assertEquals(180, db.systemMetaDao().getUserSettings()?.dailyNewWordsGoal)
         assertEquals(1.12, requireNotNull(db.systemMetaDao().getUserSettings()).personalMemoryFactor, 1e-6)
+        assertEquals(2, db.systemMetaDao().getUserSettings()?.audioBeforeCount)
+        assertEquals(3, db.systemMetaDao().getUserSettings()?.audioAfterCount)
+        assertTrue(db.systemMetaDao().getUserSettings()?.combinedDailyGoal == true)
+        assertTrue(db.systemMetaDao().getUserSettings()?.randomAutoSelection == true)
         assertEquals(listOf(SelectedWordEntity("w_snapshot")), db.wordbookDao().getSelections())
         val recovery = File(context.filesDir, "backups").listFiles().orEmpty()
             .single { it.name.startsWith("FreeMOMO_PreRestore_") }

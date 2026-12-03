@@ -4,6 +4,9 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.freemomo.algorithm.model.ReviewPriority
+import com.freemomo.core.audio.PronunciationAccent
+import com.freemomo.core.audio.PronunciationPlayer
 import com.freemomo.domain.model.AppThemeMode
 import com.freemomo.domain.model.RestorePreviewInfo
 import com.freemomo.domain.model.StudyMode
@@ -34,7 +37,8 @@ class ProfileAndDataViewModel @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val studyRepository: StudyRepository,
     private val backupRepository: BackupRepository,
-    private val syncRepository: SyncRepository
+    private val syncRepository: SyncRepository,
+    private val pronunciationPlayer: PronunciationPlayer
 ) : ViewModel() {
 
     val settings: StateFlow<UserLearningSettings> =
@@ -88,11 +92,42 @@ class ProfileAndDataViewModel @Inject constructor(
         }
     }
 
-    fun setAutoPlayAudio(enabled: Boolean) {
+    val reviewCount = studyRepository.observeReviewCount()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
+    val audioError = pronunciationPlayer.error
+    val audioPlaying = pronunciationPlayer.playing
+
+    fun setCombinedDailyGoal(combined: Boolean) = changeSettings { it.copy(combinedDailyGoal = combined) }
+    fun setReviewPriority(priority: ReviewPriority) = changeSettings { it.copy(reviewPriority = priority) }
+    fun setShowIntervals(show: Boolean) = changeSettings { it.copy(showReviewIntervals = show) }
+    fun setVagueCompletion(allow: Boolean) = changeSettings { it.copy(allowVagueCompletion = allow) }
+    fun setSpeechRate(rate: Float) = changeSettings { it.copy(speechRate = rate) }
+    fun setBeforeAnswerAudio(count: Int) = changeSettings { it.copy(audioBeforeCount = count, autoPlayAudio = count > 0) }
+    fun setAfterAnswerAudio(count: Int) = changeSettings { it.copy(audioAfterCount = count) }
+    fun setSentenceAudio(enabled: Boolean) = changeSettings { it.copy(sentenceAudio = enabled) }
+
+    private fun changeSettings(transform: (UserLearningSettings) -> UserLearningSettings) {
         viewModelScope.launch {
-            settingsRepository.updateSettings { it.copy(autoPlayAudio = enabled) }
+            try {
+                settingsRepository.updateSettings(transform)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _toastMessage.value = "无法保存设置，请重试。"
+            }
         }
     }
+
+    fun previewPronunciation() {
+        val current = settings.value
+        pronunciationPlayer.speak(
+            text = "Hello. Listen and repeat. This is a pronunciation test.",
+            accent = if (current.preferUsPronunciation) PronunciationAccent.US else PronunciationAccent.UK,
+            rate = current.speechRate
+        )
+    }
+
+    fun clearAudioError() = pronunciationPlayer.clearError()
 
     fun setRolloverHour(hour: Int) {
         viewModelScope.launch {

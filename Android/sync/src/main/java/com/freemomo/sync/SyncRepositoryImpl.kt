@@ -321,7 +321,12 @@ class SyncRepositoryImpl @Inject constructor(
                         )
                         wordbookDao.upsertCrossRefs(
                             env.words.mapIndexed { idx, w ->
-                                WordbookWordCrossRef(env.id, w.id, sortOrder = idx.toDouble(), addedAtEpochMs = ev.createdAtEpochMs)
+                                WordbookWordCrossRef(
+                                    env.id, w.id,
+                                    chapterName = env.chaptersBySpelling[w.word.lowercase()] ?: "默认章节",
+                                    sortOrder = idx.toDouble(),
+                                    addedAtEpochMs = ev.createdAtEpochMs
+                                )
                             }
                         )
                         applied++

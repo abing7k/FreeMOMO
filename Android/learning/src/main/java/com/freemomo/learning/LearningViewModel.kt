@@ -58,6 +58,9 @@ class LearningViewModel @Inject constructor(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserLearningSettings())
 
     private val _sessionState = MutableStateFlow(ActiveStudySessionUiState())
+    val audioError = pronunciationPlayer.error
+    fun clearAudioError() = pronunciationPlayer.clearError()
+
     val sessionState: StateFlow<ActiveStudySessionUiState> = _sessionState.asStateFlow()
 
     init {
@@ -100,9 +103,7 @@ class LearningViewModel @Inject constructor(
                 cardRevealedTimestampMs = null
             )
             builtQueue.firstOrNull()?.let { firstCard ->
-                if (settings.autoPlayAudio && settings.studyMode != StudyMode.ZH_TO_EN) {
-                    speakWord(firstCard.snapshot.word.word, settings.preferUsPronunciation)
-                }
+                playBeforeAnswer(firstCard, settings)
             }
         }
     }
@@ -113,12 +114,15 @@ class LearningViewModel @Inject constructor(
 
     fun exitSession() {
         if (_sessionState.value.isSaving) return
+        pronunciationPlayer.stop()
         _sessionState.update { it.copy(isInSession = false, sessionCompletedBanner = false) }
     }
 
     fun revealCard() {
+        val state = _sessionState.value
+        if (state.isDefinitionRevealed) return
         val nowMs = System.currentTimeMillis()
-        val current = _sessionState.value.currentCard
+        val current = state.currentCard
         _sessionState.update {
             it.copy(
                 isDefinitionRevealed = true,
@@ -126,8 +130,8 @@ class LearningViewModel @Inject constructor(
             )
         }
         val settings = settingsState.value
-        if (current != null && settings.studyMode == StudyMode.ZH_TO_EN && settings.autoPlayAudio) {
-            speakWord(current.snapshot.word.word, settings.preferUsPronunciation)
+        if (current != null) {
+            speakWord(current.snapshot.word.word, settings.preferUsPronunciation, settings.audioAfterCount)
         }
     }
 
@@ -135,11 +139,22 @@ class LearningViewModel @Inject constructor(
         _sessionState.update { it.copy(showExampleChinese = !it.showExampleChinese) }
     }
 
-    fun speakWord(text: String, useUsAccent: Boolean = settingsState.value.preferUsPronunciation) {
+    fun speakWord(text: String, useUsAccent: Boolean = settingsState.value.preferUsPronunciation, repeats: Int = 1) {
+        val settings = settingsState.value
+        val word = _sessionState.value.currentCard?.snapshot?.word?.takeIf { it.word == text }
         pronunciationPlayer.speak(
             text = text,
-            accent = if (useUsAccent) PronunciationAccent.US else PronunciationAccent.UK
+            accent = if (useUsAccent) PronunciationAccent.US else PronunciationAccent.UK,
+            localAudioUri = word?.let { if (useUsAccent) it.audioUriUs else it.audioUriUk },
+            rate = settings.speechRate,
+            repeats = repeats
         )
+    }
+
+    private fun playBeforeAnswer(card: StudySessionCard, settings: UserLearningSettings) {
+        val repeats = if (settings.studyMode == StudyMode.LISTENING) settings.beforeAnswerRepeats.coerceAtLeast(1)
+            else settings.beforeAnswerRepeats
+        speakWord(card.snapshot.word.word, settings.preferUsPronunciation, repeats)
     }
 
     fun toggleCurrentWordFavorite() {
@@ -238,11 +253,8 @@ class LearningViewModel @Inject constructor(
             cardRevealedTimestampMs = null
         )
 
-        remaining.firstOrNull()?.let { nextCard ->
-            if (settings.autoPlayAudio && settings.studyMode != StudyMode.ZH_TO_EN) {
-                speakWord(nextCard.snapshot.word.word, settings.preferUsPronunciation)
-            }
-        }
+        pronunciationPlayer.stop()
+        remaining.firstOrNull()?.let { playBeforeAnswer(it, settings) }
     }
 }
 

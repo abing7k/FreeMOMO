@@ -80,13 +80,39 @@ class WordbookViewModel @Inject constructor(
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
-    fun observeWordChoices(bookId: String) = wordbookRepository.observeWordChoices(bookId)
+    fun observeWordChoices(bookId: String?) = wordbookRepository.observeWordChoices(bookId)
 
-    fun selectWords(bookId: String, wordIds: Set<String>) {
+    fun selectWords(bookId: String, wordIds: Set<String>, onSaved: () -> Unit = {}) {
+        saveSelection(onSaved) { wordbookRepository.selectNewWords(bookId, wordIds) }
+    }
+
+    fun automaticallySelectWords(bookId: String, onSaved: () -> Unit) {
+        saveSelection(onSaved) { wordbookRepository.autoSelectNewWords(bookId) }
+    }
+
+    private val _selectionSaving = MutableStateFlow(false)
+    val selectionSaving = _selectionSaving.asStateFlow()
+
+    private fun saveSelection(onSaved: () -> Unit, select: suspend () -> Int) {
+        if (_selectionSaving.value) return
+        _selectionSaving.value = true
         viewModelScope.launch {
-            runCatching { wordbookRepository.selectNewWords(bookId, wordIds) }
-                .onFailure { _statusMessage.value = "保存选词失败：${it.message}" }
+            try {
+                val added = select()
+                _statusMessage.value = if (added == 0) "没有需要补充的待选词" else "已选入 $added 词"
+                onSaved()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _statusMessage.value = "保存选词失败：${error.message}"
+            } finally {
+                _selectionSaving.value = false
+            }
         }
+    }
+
+    fun setRandomAutoSelection(random: Boolean) {
+        viewModelScope.launch { settingsRepository.updateSettings { it.copy(randomAutoSelection = random) } }
     }
 
     fun deselectWord(wordId: String) {
@@ -130,13 +156,17 @@ class WordbookViewModel @Inject constructor(
         }
     }
 
+    private var searchJob: kotlinx.coroutines.Job? = null
+
     fun search(query: String) {
-        viewModelScope.launch {
-            _searchResults.value = if (query.isBlank()) {
-                emptyList()
-            } else {
-                wordbookRepository.searchWords(query)
-            }
+        searchJob?.cancel()
+        if (query.isBlank()) {
+            _searchResults.value = emptyList()
+            return
+        }
+        searchJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(120)
+            _searchResults.value = wordbookRepository.searchWords(query)
         }
     }
 
@@ -153,10 +183,16 @@ class WordbookViewModel @Inject constructor(
         }
     }
 
-    fun speak(text: String, uk: Boolean = false) {
+    val audioError = pronunciationPlayer.error
+    fun clearAudioError() = pronunciationPlayer.clearError()
+
+    fun speak(text: String, uk: Boolean = !settings.value.preferUsPronunciation) {
+        val word = wordDetail.value?.word?.takeIf { it.word == text }
         pronunciationPlayer.speak(
             text = text,
-            accent = if (uk) PronunciationAccent.UK else PronunciationAccent.US
+            accent = if (uk) PronunciationAccent.UK else PronunciationAccent.US,
+            localAudioUri = word?.let { if (uk) it.audioUriUk else it.audioUriUs },
+            rate = settings.value.speechRate
         )
     }
 

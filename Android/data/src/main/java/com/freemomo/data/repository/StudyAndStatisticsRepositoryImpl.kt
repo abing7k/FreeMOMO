@@ -93,7 +93,9 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
             combine(
                 collectionDao.observeFavorites(), collectionDao.observeActiveMistakes(), wordbookDao.observePlannedWordCount()
             ) { favorites, mistakes, planned -> Triple(favorites.size, mistakes.size, planned) }
-        ) { settings, books, states, allDaily, (favCount, mistakeCount, plannedCount) ->
+                .combine(wordbookDao.observePendingWordCount()) { counts, pending -> counts to pending }
+        ) { settings, books, states, allDaily, (counts, pending) ->
+            val (favCount, mistakeCount, plannedCount) = counts
             val now = Instant.now()
             val todayDate = StudyDayCalculator.logicalDate(now, settings.dayRolloverHour)
             val todayKey = todayDate.toString()
@@ -107,9 +109,11 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
 
             val todayStats = allDaily.firstOrNull { it.studyDay == todayKey }
             val studiedNewToday = todayStats?.newWordsCount ?: 0
-            val remainingNew = (settings.dailyNewWordsGoal - studiedNewToday)
-                .coerceAtLeast(0)
-                .coerceAtMost(activeBook?.pendingSelectedWords ?: 0)
+            val reviewedToday = todayStats?.reviewWordsCount ?: 0
+            val allowedReviews = if (settings.unlimitedDailyReviews) dueCount else
+                dueCount.coerceAtMost((settings.maxDailyReviews - reviewedToday).coerceAtLeast(0))
+            val newSlots = settings.unfilledNewWordSlots(studiedNewToday, reviewedToday, allowedReviews, pending)
+                .coerceAtMost(activeBook?.unselectedWords ?: 0)
 
             val (currentStreak, maxStreak, totalCheckIn) = computeStreaks(allDaily, todayDate)
             val totalStudyMs = allDaily.sumOf { it.totalStudyDurationMs }
@@ -120,8 +124,9 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
             TodayDashboardOverview(
                 studyDay = todayKey,
                 activeWordbook = activeBook,
-                dueReviewsCount = dueCount,
-                remainingNewWordsToday = remainingNew,
+                dueReviewsCount = allowedReviews,
+                remainingNewWordsToday = pending,
+                newWordsToSelect = newSlots,
                 studiedNewToday = studiedNewToday,
                 reviewedToday = todayStats?.reviewWordsCount ?: 0,
                 knownToday = todayStats?.knownCount ?: 0,
@@ -152,6 +157,7 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
         val prefs = settings.toReviewPreferences()
         val todayDate = StudyDayCalculator.logicalDate(now, settings.dayRolloverHour)
         val todayKey = todayDate.toString()
+        val todayStats = studyRecordDao.getDailyStatistics(todayKey)
         val endOfTodayMs = StudyDayCalculator.endOfStudyDay(todayDate, settings.dayRolloverHour).toEpochMilli()
 
         val favIds = collectionDao.getAllFavorites().mapTo(HashSet()) { it.wordId }
@@ -186,10 +192,12 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
             val capped = if (settings.unlimitedDailyReviews) {
                 orderedDue
             } else {
-                orderedDue.take(settings.maxDailyReviews.coerceAtLeast(1))
+                orderedDue.take((settings.maxDailyReviews - (todayStats?.reviewWordsCount ?: 0)).coerceAtLeast(0))
             }
+            val wordsById = capped.map { it.wordId }.chunked(900)
+                .flatMap { wordDao.getWordsByIds(it) }.associateBy { it.id }
             capped.mapNotNull { st ->
-                val wordEntity = wordDao.getWordById(st.wordId) ?: return@mapNotNull null
+                val wordEntity = wordsById[st.wordId] ?: return@mapNotNull null
                 val algoState = st.toAlgorithmState()
                 val snap = EntityMappers.buildSnapshot(wordEntity, st, st.wordId in favIds, st.wordId in mistakeIds, now)
                 StudySessionCard(
@@ -202,45 +210,22 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
             emptyList()
         }
 
-        // 2. Unbounded custom daily new words from active wordbook
+        // New words remain in the user's plan even when a different book is active.
         val newWordCards = if (includeNewWords) {
-            val todayStats = studyRecordDao.getDailyStatistics(todayKey)
-            val alreadyLearnedNew = todayStats?.newWordsCount ?: 0
-            val remainingGoal = (settings.dailyNewWordsGoal - alreadyLearnedNew).coerceAtLeast(0)
-            if (remainingGoal > 0) {
-                val activeBookId = resolveActiveBookId(settings.activeWordbookId)
-                val unlearnedEntities = wordbookDao.getUnlearnedWordsForBook(activeBookId, remainingGoal)
-                unlearnedEntities.map { wordEntity ->
-                    val algoState = memoryEngine.initialize(wordEntity.toDomain().toAlgorithmWord())
-                    val snap = EntityMappers.buildSnapshot(wordEntity, null, wordEntity.id in favIds, wordEntity.id in mistakeIds, now)
-                    StudySessionCard(
-                        snapshot = snap,
-                        isNewWord = true,
-                        ratingPreviews = memoryEngine.previewAllRatings(algoState, now, prefs)
-                    )
-                }
-            } else {
-                emptyList()
+            wordbookDao.getPendingWords().map { wordEntity ->
+                val algoState = memoryEngine.initialize(wordEntity.toDomain().toAlgorithmWord())
+                val snap = EntityMappers.buildSnapshot(wordEntity, null, wordEntity.id in favIds, wordEntity.id in mistakeIds, now)
+                StudySessionCard(
+                    snapshot = snap,
+                    isNewWord = true,
+                    ratingPreviews = memoryEngine.previewAllRatings(algoState, now, prefs)
+                )
             }
         } else {
             emptyList()
         }
 
-        // 3. Interleave reviews and new words according to newToReviewRatio
-        if (dueReviewCards.isEmpty()) return newWordCards
-        if (newWordCards.isEmpty()) return dueReviewCards
-
-        val reviewsPerNew = ((1.0 / settings.newToReviewRatio.coerceIn(0.1, 1.0)).roundToInt()).coerceAtLeast(1)
-        val interleaved = ArrayList<StudySessionCard>(dueReviewCards.size + newWordCards.size)
-        var rIdx = 0
-        var nIdx = 0
-        while (rIdx < dueReviewCards.size || nIdx < newWordCards.size) {
-            repeat(reviewsPerNew) {
-                if (rIdx < dueReviewCards.size) interleaved.add(dueReviewCards[rIdx++])
-            }
-            if (nIdx < newWordCards.size) interleaved.add(newWordCards[nIdx++])
-        }
-        return interleaved
+        return dueReviewCards + newWordCards
     }
 
     override suspend fun submitCardFeedback(
@@ -286,7 +271,7 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
                         LearningRecordEntity(
                             id = UUID.randomUUID().toString(),
                             wordId = wordId,
-                            wordbookId = resolveActiveBookId(settings.activeWordbookId),
+                            wordbookId = wordbookDao.getBookIdForWord(wordId, settings.activeWordbookId),
                             studyDay = studyDay,
                             studyMode = settings.studyMode.name,
                             initialRating = rating.name,
@@ -412,7 +397,7 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
                     )
                 )
 
-                if (rating != ReviewRating.KNOWN) {
+                if (needsReinforcement(rating, card.intraSessionAttempts, settings.allowVagueCompletion)) {
                     val isFav = collectionDao.getFavorite(wordId) != null
                     val isMistakeNow = collectionDao.getMistake(wordId)?.isResolved == false
                     val refreshedSnap = EntityMappers.buildSnapshot(
@@ -441,7 +426,7 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
                         )
                     )
                 }
-                if (rating != ReviewRating.KNOWN) {
+                if (needsReinforcement(rating, card.intraSessionAttempts, settings.allowVagueCompletion)) {
                     requeueCard = card.copy(intraSessionAttempts = card.intraSessionAttempts + 1)
                 }
             }
@@ -449,6 +434,10 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
 
         return requeueCard
     }
+
+    private fun needsReinforcement(rating: ReviewRating, earlierAttempts: Int, allowVagueCompletion: Boolean): Boolean =
+        rating == ReviewRating.FORGOT ||
+            (rating == ReviewRating.VAGUE && (!allowVagueCompletion || earlierAttempts == 0))
 
     override suspend fun markWordMastered(
         wordId: String,
@@ -513,9 +502,7 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
         }
     }
 
-    private suspend fun resolveActiveBookId(preferredId: String): String =
-        wordbookDao.getWordbookById(preferredId)?.id
-            ?: wordbookDao.getAllWordbooks().firstOrNull()?.id.orEmpty()
+    override fun observeReviewCount(): Flow<Int> = studyRecordDao.observeReviewCount()
 
     override suspend fun getReviewHistoryForWord(wordId: String): List<WordReviewLogItem> =
         studyRecordDao.getReviewsForWord(wordId).map { rec ->

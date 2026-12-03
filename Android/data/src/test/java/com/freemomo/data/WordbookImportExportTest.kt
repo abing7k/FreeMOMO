@@ -79,6 +79,18 @@ class WordbookImportExportTest {
     }
 
     @Test
+    fun chapters_surviveBookImportAndJsonExport() = runTest {
+        val raw = "word,translation,chapter\nchair,椅子,Unit 1\ndoor,门,Unit 2"
+        val preview = wordbookRepo.previewImport("chapters.csv", raw.toByteArray())
+        val book = wordbookRepo.commitImport("章节测试", WordbookCategory.CUSTOM, preview, DuplicateStrategy.SKIP_EXISTING)
+        assertEquals(listOf("Unit 1", "Unit 2"), wordbookRepo.observeWordChoices(book.id).first().map { it.chapter })
+
+        val bytes = wordbookRepo.exportWords(ExportScope.SINGLE_WORDBOOK, WordbookImportFormat.JSON, book.id)
+        val exported = wordbookRepo.previewImport("chapters.json", bytes)
+        assertEquals(mapOf("chair" to "Unit 1", "door" to "Unit 2"), exported.chaptersBySpelling)
+    }
+
+    @Test
     fun builtInSeedWordbooks_loadsAllSevenCategoriesAndRichFastCard() = runTest {
         wordbookRepo.ensureBuiltInWordbooksSeeded()
 

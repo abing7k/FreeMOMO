@@ -194,6 +194,14 @@ data class UserSettingsEntity(
     val themeMode: String = "SYSTEM",
     val personalMemoryFactor: Double = 1.0,
     val targetRetention: Double = 0.86,
+    @androidx.room.ColumnInfo(defaultValue = "0") val combinedDailyGoal: Boolean = false,
+    @androidx.room.ColumnInfo(defaultValue = "1") val showReviewIntervals: Boolean = true,
+    @androidx.room.ColumnInfo(defaultValue = "0") val allowVagueCompletion: Boolean = false,
+    @androidx.room.ColumnInfo(defaultValue = "1.0") val speechRate: Float = 1f,
+    @androidx.room.ColumnInfo(defaultValue = "-1") val audioBeforeCount: Int = -1,
+    @androidx.room.ColumnInfo(defaultValue = "0") val audioAfterCount: Int = 0,
+    @androidx.room.ColumnInfo(defaultValue = "1") val sentenceAudio: Boolean = true,
+    @androidx.room.ColumnInfo(defaultValue = "0") val randomAutoSelection: Boolean = false,
     val updatedAtEpochMs: Long
 )
 
