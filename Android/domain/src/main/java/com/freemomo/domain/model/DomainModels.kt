@@ -49,6 +49,7 @@ enum class WordbookCategory(val displayName: String, val badgeLetter: String) {
     TOEFL("托福 TOEFL", "TF"),
     GRE("GRE 核心学术", "GR"),
     GMAT("GMAT 商科词汇", "GM"),
+    OXFORD("Oxford 3000", "OX"),
     CUSTOM("自定义词书", "MY")
 }
 

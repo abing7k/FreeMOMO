@@ -64,7 +64,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.freemomo.app.BuildConfig
 import com.freemomo.app.viewmodel.ProfileAndDataViewModel
-import com.freemomo.core.audio.KokoroSpeechEngine
+import com.freemomo.core.audio.PhononSpeechEngine
 import com.freemomo.domain.model.AppThemeMode
 import com.freemomo.domain.model.StudyMode
 import com.freemomo.ui.components.ChoiceRow
@@ -102,7 +102,7 @@ fun ProfileAndSettingsScreen(
                 shape = RoundedCornerShape(0.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
-                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("FreeMOMO 本地学习者", style = MaterialTheme.typography.titleLarge)
                         Text(
@@ -139,7 +139,7 @@ fun ProfileAndSettingsScreen(
                 shape = RoundedCornerShape(0.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
-                Column(modifier = Modifier.padding(horizontal = 14.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp)) {
                     SettingMetricRow("单词容量上限", "∞ 无限制")
                     HorizontalDivider()
                     SettingMetricRow("已规划记忆的单词量", "${overview?.totalPlannedWords ?: 0}")
@@ -159,7 +159,7 @@ fun ProfileAndSettingsScreen(
                 shape = RoundedCornerShape(0.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
-                Column(modifier = Modifier.padding(horizontal = 14.dp)) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp)) {
                     NavEntryRow(
                         title = "数据管理",
                         subtitle = if (webDav.enabled) "WebDAV 已启用 · ${webDav.lastSyncStatus}" else "纯本地存储模式 · 支持跨设备迁移",
@@ -191,7 +191,7 @@ fun ProfileAndSettingsScreen(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text("外观与学习偏好设置", style = MaterialTheme.typography.titleMedium)
@@ -214,15 +214,8 @@ fun ProfileAndSettingsScreen(
                     HorizontalDivider()
                     NavEntryRow(
                         title = "发音设置",
-                        subtitle = "口音、速度与自动发音",
+                        subtitle = "${PhononSpeechEngine.DISPLAY_NAME} · 离线 AI 单词与例句发音",
                         onClick = onOpenPronunciationSettings
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    NavEntryRow(
-                        title = "离线发音模型",
-                        subtitle = KokoroSpeechEngine.DISPLAY_NAME,
-                        onClick = onOpenPronunciationSettings,
-                        testTag = "row_offline_speech_model"
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     NavEntryRow(
@@ -252,7 +245,7 @@ fun ProfileAndSettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
@@ -614,7 +607,7 @@ private fun SettingMetricRow(title: String, badgeText: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp),
+            .padding(vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -635,7 +628,7 @@ private fun NavEntryRow(
             .fillMaxWidth()
             .let { if (testTag != null) it.testTag(testTag) else it }
             .clickable { onClick() }
-            .padding(vertical = 8.dp),
+            .padding(vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {

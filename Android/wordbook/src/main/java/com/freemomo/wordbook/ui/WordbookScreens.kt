@@ -74,6 +74,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -118,6 +119,7 @@ fun WordbookHubScreen(
     val statusMsg by viewModel.statusMessage.collectAsStateWithLifecycle()
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var expandedFolders by rememberSaveable { mutableStateOf(setOf("大学英语", "雅思", "牛津词汇", "自定义词书")) }
     var showActions by remember { mutableStateOf(false) }
     var catalogBookId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectionBookId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -146,6 +148,21 @@ fun WordbookHubScreen(
     }
 
     val activeBook = books.firstOrNull { it.id == settings.activeWordbookId }
+    val groupedBooks = remember(books) {
+        books.groupBy { book ->
+            when (book.category) {
+                WordbookCategory.CET4,
+                WordbookCategory.CET6,
+                WordbookCategory.KAOYAN,
+                WordbookCategory.GRE,
+                WordbookCategory.GMAT -> "大学英语"
+                WordbookCategory.IELTS,
+                WordbookCategory.TOEFL -> "雅思"
+                WordbookCategory.OXFORD -> "牛津词汇"
+                WordbookCategory.CUSTOM -> "自定义词书"
+            }
+        }.entries.toList()
+    }
     val catalogBook = books.firstOrNull { it.id == catalogBookId }
     val selectionBook = activeBook?.takeIf { it.id == selectionBookId }
     LaunchedEffect(settings.updatedAtEpochMs, settings.activeWordbookId, selectionBookId) {
@@ -437,51 +454,85 @@ fun WordbookHubScreen(
                     }
                 }
 
-                items(books, key = { it.id }) { book ->
-                    val isSelected = book.id == activeBook?.id
-                    var bookMenu by remember { mutableStateOf(false) }
-                    Surface(
-                        onClick = { catalogBookId = book.id },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(6.dp),
-                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                groupedBooks.forEach { (folderName, folderBooks) ->
+                    item(key = "folder:$folderName") {
+                        val expanded = folderName in expandedFolders
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(6.dp),
+                            color = MaterialTheme.colorScheme.surface
                         ) {
-                            Box(
-                                modifier = Modifier.size(30.dp)
-                                    .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
-                                contentAlignment = Alignment.Center
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        expandedFolders = if (expanded) expandedFolders - folderName
+                                        else expandedFolders + folderName
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text(book.category.badgeLetter, style = MaterialTheme.typography.labelMedium)
+                                Icon(
+                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = if (expanded) "收起$folderName" else "展开$folderName",
+                                    modifier = Modifier.rotate(if (expanded) 90f else 0f),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(folderName, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                                Text("${folderBooks.size} 本", style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Text(
-                                "${book.name} (${book.totalWords})",
-                                modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                            Text("${book.selectedWords}/${book.totalWords}", style = MaterialTheme.typography.labelSmall)
-                            Box {
-                                IconButton(onClick = { bookMenu = true }) {
-                                    Icon(Icons.Default.MoreVert, "词书操作：${book.name}")
-                                }
-                                DropdownMenu(expanded = bookMenu, onDismissRequest = { bookMenu = false }) {
-                                    DropdownMenuItem(
-                                        text = { Text(if (isSelected) "当前学习词书" else "学此词书") },
-                                        enabled = !isSelected,
-                                        onClick = {
-                                            bookMenu = false
-                                            viewModel.selectActiveWordbook(book.id)
-                                        }
+                        }
+                    }
+                    if (folderName in expandedFolders) {
+                        items(folderBooks, key = { it.id }) { book ->
+                            val isSelected = book.id == activeBook?.id
+                            var bookMenu by remember { mutableStateOf(false) }
+                            Surface(
+                                onClick = { catalogBookId = book.id },
+                                modifier = Modifier.fillMaxWidth().padding(start = 18.dp),
+                                shape = RoundedCornerShape(6.dp),
+                                color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(30.dp)
+                                            .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(book.category.badgeLetter, style = MaterialTheme.typography.labelMedium)
+                                    }
+                                    Text(
+                                        "${book.name} (${book.totalWords})",
+                                        modifier = Modifier.weight(1f),
+                                        style = MaterialTheme.typography.bodyLarge
                                     )
-                                    if (!book.isBuiltIn) {
-                                        DropdownMenuItem(text = { Text("删除词书") }, onClick = {
-                                            bookMenu = false
-                                            deleteConfirmBookId = book.id
-                                        })
+                                    Text("${book.selectedWords}/${book.totalWords}", style = MaterialTheme.typography.labelSmall)
+                                    Box {
+                                        IconButton(onClick = { bookMenu = true }) {
+                                            Icon(Icons.Default.MoreVert, "词书操作：${book.name}")
+                                        }
+                                        DropdownMenu(expanded = bookMenu, onDismissRequest = { bookMenu = false }) {
+                                            DropdownMenuItem(
+                                                text = { Text(if (isSelected) "当前学习词书" else "学此词书") },
+                                                enabled = !isSelected,
+                                                onClick = {
+                                                    bookMenu = false
+                                                    viewModel.selectActiveWordbook(book.id)
+                                                }
+                                            )
+                                            if (!book.isBuiltIn) {
+                                                DropdownMenuItem(text = { Text("删除词书") }, onClick = {
+                                                    bookMenu = false
+                                                    deleteConfirmBookId = book.id
+                                                })
+                                            }
+                                        }
                                     }
                                 }
                             }

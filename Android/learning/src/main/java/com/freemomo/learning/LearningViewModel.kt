@@ -105,6 +105,7 @@ class LearningViewModel @Inject constructor(
             builtQueue.firstOrNull()?.let { firstCard ->
                 playBeforeAnswer(firstCard, settings)
             }
+            prewarmUpcoming(builtQueue.drop(1), settings)
         }
     }
 
@@ -141,11 +142,9 @@ class LearningViewModel @Inject constructor(
 
     fun speakWord(text: String, useUsAccent: Boolean = settingsState.value.preferUsPronunciation, repeats: Int = 1) {
         val settings = settingsState.value
-        val word = _sessionState.value.currentCard?.snapshot?.word?.takeIf { it.word == text }
         pronunciationPlayer.speak(
             text = text,
             accent = if (useUsAccent) PronunciationAccent.US else PronunciationAccent.UK,
-            localAudioUri = word?.let { if (useUsAccent) it.audioUriUs else it.audioUriUk },
             rate = settings.speechRate,
             repeats = repeats
         )
@@ -155,6 +154,19 @@ class LearningViewModel @Inject constructor(
         val repeats = if (settings.studyMode == StudyMode.LISTENING) settings.beforeAnswerRepeats.coerceAtLeast(1)
             else settings.beforeAnswerRepeats
         speakWord(card.snapshot.word.word, settings.preferUsPronunciation, repeats)
+    }
+
+    private fun prewarmUpcoming(cards: List<StudySessionCard>, settings: UserLearningSettings) {
+        val accent = if (settings.preferUsPronunciation) PronunciationAccent.US else PronunciationAccent.UK
+        val audioTexts = cards.take(3).flatMap { card ->
+            buildList {
+                add(card.snapshot.word.word)
+                if (settings.sentenceAudio) {
+                    card.snapshot.word.examples.firstOrNull()?.english?.let(::add)
+                }
+            }
+        }
+        pronunciationPlayer.prewarm(audioTexts, accent)
     }
 
     fun toggleCurrentWordFavorite() {
@@ -255,6 +267,7 @@ class LearningViewModel @Inject constructor(
 
         pronunciationPlayer.stop()
         remaining.firstOrNull()?.let { playBeforeAnswer(it, settings) }
+        prewarmUpcoming(remaining.drop(1), settings)
     }
 }
 

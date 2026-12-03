@@ -3,7 +3,6 @@ package com.freemomo.app.ui
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
-import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,7 +40,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.freemomo.algorithm.model.ReviewPriority
 import com.freemomo.app.viewmodel.ProfileAndDataViewModel
-import com.freemomo.core.audio.KokoroSpeechEngine
+import com.freemomo.core.audio.PhononSpeechEngine
 import com.freemomo.ui.components.ChoiceRow
 
 private fun orderLabel(priority: ReviewPriority): String = when (priority) {
@@ -121,16 +120,13 @@ internal fun PronunciationSettingsScreen(viewModel: ProfileAndDataViewModel, onB
     val error by viewModel.audioError.collectAsStateWithLifecycle()
     val playing by viewModel.audioPlaying.collectAsStateWithLifecycle()
     val generating by viewModel.audioGenerating.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    var systemSettingsMissing by remember { mutableStateOf(false) }
     val repeats = listOf(0, 1, 2, 3)
     val repeatLabel: (Int) -> String = { if (it == 0) "禁用" else it.toString() }
     SettingsPage("发音设置", viewModel, onBack) {
         SettingSection("离线发音模型")
-        SettingValue(KokoroSpeechEngine.DISPLAY_NAME, "已随应用安装 · 英音与美音")
+        SettingValue(PhononSpeechEngine.DISPLAY_NAME, "离线 AI 合成 · 当前模型仅支持美式英语")
         SettingSection("单词发音")
-        SettingOptions("口音", null, listOf(true, false), settings.preferUsPronunciation,
-            { if (it) "美音" else "英音" }, viewModel::setAccentUs)
+        SettingValue("口音支持", "Phonon 31M 目前仅支持美式英语。")
         val rates = listOf(0.8f, 1f, 1.2f)
         SettingOptions("发音速度", null, rates, rates.minBy { kotlin.math.abs(it - settings.speechRate) },
             { if (it < 1f) "慢速" else if (it > 1f) "快速" else "中速" }, viewModel::setSpeechRate)
@@ -147,19 +143,6 @@ internal fun PronunciationSettingsScreen(viewModel: ProfileAndDataViewModel, onB
         error?.let {
             SettingValue("试听提示", it)
         }
-        SettingLink("系统语音设置", "为模型无法朗读的内容提供备用语音") {
-            val intent = Intent("com.android.settings.TTS_SETTINGS")
-            try {
-                context.startActivity(intent)
-            } catch (_: ActivityNotFoundException) {
-                try {
-                    context.startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
-                } catch (_: ActivityNotFoundException) {
-                    systemSettingsMissing = true
-                }
-            }
-        }
-        if (systemSettingsMissing) SettingValue("系统语音", "请在手机系统设置中搜索「文字转语音」。")
         SettingSection("例句发音")
         SettingOptions("例句发音", "在复习卡片显示例句播放按钮。",
             listOf(false, true), settings.sentenceAudio, { if (it) "启用" else "禁用" }, viewModel::setSentenceAudio)

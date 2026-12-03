@@ -91,11 +91,11 @@ class WordbookImportExportTest {
     }
 
     @Test
-    fun builtInSeedWordbooks_loadsAllSevenCategoriesAndRichFastCard() = runTest {
+    fun builtInSeedWordbooks_loadsEightCategoriesIncludingOxford3000() = runTest {
         wordbookRepo.ensureBuiltInWordbooksSeeded()
 
         val books = wordbookRepo.observeWordbooks().first()
-        assertEquals(7, books.size)
+        assertEquals(8, books.size)
         val categories = books.map { it.category }.toSet()
         assertTrue(WordbookCategory.CET4 in categories)
         assertTrue(WordbookCategory.CET6 in categories)
@@ -104,9 +104,48 @@ class WordbookImportExportTest {
         assertTrue(WordbookCategory.TOEFL in categories)
         assertTrue(WordbookCategory.GRE in categories)
         assertTrue(WordbookCategory.GMAT in categories)
+        assertTrue(WordbookCategory.OXFORD in categories)
 
         val fastMatches = wordbookRepo.searchWords("fast")
         assertTrue(fastMatches.any { it.word.word == "fast" && it.word.examples.isNotEmpty() })
+        val oxford = db.wordbookDao().getWordbookById("wb_oxford3000")
+        assertNotNull(oxford)
+        assertEquals(2634, db.wordbookDao().countWordsInBook("wb_oxford3000"))
+        val zone = db.wordDao().getWordBySpelling("zone")
+        assertNotNull(zone)
+        assertTrue(zone!!.examplesJson.contains("zone a land"))
+    }
+
+    @Test
+    fun seedingNewBuiltInBookWorksWithExistingDataAndPreservesMemory() = runTest {
+        val existingBookId = wordbookRepo.createCustomWordbook("已有词书", "保留现有词书和学习记录")
+        wordbookRepo.saveCustomWord(
+            VocabularyWord(
+                id = "w_existing_abandon",
+                word = "abandon",
+                chineseDefinition = "已有释义",
+                customNote = "我的笔记"
+            ),
+            targetWordbookId = existingBookId
+        )
+        db.memoryDao().upsertMemoryState(
+            MemoryStateEntity(
+                wordId = "w_existing_abandon",
+                halfLifeDays = 18.0,
+                effectiveDifficulty = 4,
+                repetitions = 3,
+                updatedAtEpochMs = 1_730_000_000_000L
+            )
+        )
+
+        wordbookRepo.ensureBuiltInWordbooksSeeded()
+
+        assertNotNull(db.wordbookDao().getWordbookById(existingBookId))
+        assertNotNull(db.wordbookDao().getWordbookById("wb_oxford3000"))
+        val enriched = db.wordDao().getWordById("w_existing_abandon")!!
+        assertTrue(enriched.chineseDefinition.contains("放弃"))
+        assertEquals("我的笔记", enriched.customNote)
+        assertEquals(18.0, db.memoryDao().getMemoryState("w_existing_abandon")!!.halfLifeDays, 1e-6)
     }
 
     @Test

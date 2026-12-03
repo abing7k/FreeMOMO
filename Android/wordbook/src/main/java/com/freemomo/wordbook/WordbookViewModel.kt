@@ -187,11 +187,9 @@ class WordbookViewModel @Inject constructor(
     fun clearAudioError() = pronunciationPlayer.clearError()
 
     fun speak(text: String, uk: Boolean = !settings.value.preferUsPronunciation) {
-        val word = wordDetail.value?.word?.takeIf { it.word == text }
         pronunciationPlayer.speak(
             text = text,
             accent = if (uk) PronunciationAccent.UK else PronunciationAccent.US,
-            localAudioUri = word?.let { if (uk) it.audioUriUk else it.audioUriUs },
             rate = settings.value.speechRate
         )
     }

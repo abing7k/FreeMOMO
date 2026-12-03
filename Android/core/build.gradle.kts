@@ -6,13 +6,10 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
-val kokoroBundle = rootProject.layout.projectDirectory.dir(".gradle/kokoro-bundle")
-val kokoroRuntime = files(kokoroBundle.file("sherpa-onnx-2.0.3.aar")).builtBy(":prepareKokoro")
-
 android {
     namespace = "com.freemomo.core"
     compileSdk = 35
-    sourceSets["main"].assets.srcDir(kokoroBundle.dir("assets"))
+    sourceSets["main"].assets.srcDir(rootProject.layout.projectDirectory.dir(".gradle/phonon-bundle/assets"))
 
     defaultConfig {
         minSdk = 26
@@ -29,11 +26,11 @@ android {
 }
 
 tasks.named("preBuild") {
-    dependsOn(":prepareKokoro")
+    dependsOn(":preparePhonon")
 }
 
 dependencies {
-    compileOnly(kokoroRuntime)
+    implementation("com.google.mediapipe:tasks-audio:1.2.3")
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)

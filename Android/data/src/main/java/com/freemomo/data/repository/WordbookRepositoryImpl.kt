@@ -50,7 +50,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 @Serializable
-private data class SeedIndex(val files: List<String> = emptyList())
+private data class SeedIndex(
+    val files: List<String> = emptyList(),
+    val wordbookIds: Map<String, String> = emptyMap()
+)
+
+private const val OXFORD_WORDBOOK_ID = "wb_oxford3000"
 
 @Singleton
 class WordbookRepositoryImpl @Inject constructor(
@@ -207,26 +212,54 @@ class WordbookRepositoryImpl @Inject constructor(
         }
 
     override suspend fun ensureBuiltInWordbooksSeeded() {
-        if (wordbookDao.countWordbooks() > 0) return
-
         val indexJson = runCatching {
             context.assets.open("seed_wordbooks/index.json").bufferedReader().use { it.readText() }
         }.getOrNull() ?: return
 
-        val files = EntityMappers.json.decodeFromString<SeedIndex>(indexJson).files
+        val seedIndex = EntityMappers.json.decodeFromString<SeedIndex>(indexJson)
         val now = System.currentTimeMillis()
 
         database.withTransaction {
-            if (wordbookDao.countWordbooks() > 0) return@withTransaction
-            files.forEachIndexed { bookIdx, fileName ->
+            seedIndex.files.forEachIndexed { bookIdx, fileName ->
+                val knownBookId = seedIndex.wordbookIds[fileName]
+                if (knownBookId != null && wordbookDao.getWordbookById(knownBookId) != null) {
+                    return@forEachIndexed
+                }
                 val raw = context.assets.open("seed_wordbooks/$fileName").bufferedReader().use { it.readText() }
                 val envelope = EntityMappers.json.decodeFromString<SeedWordbookEnvelope>(raw)
+                val bookId = seedIndex.wordbookIds[fileName] ?: envelope.id.ifBlank { "wb_seed_$bookIdx" }
+                if (wordbookDao.getWordbookById(bookId) != null) return@forEachIndexed
+
                 val wordEntities = envelope.words.map { word ->
-                    wordDao.getWordBySpelling(word.word)
-                        ?: word.copy(id = newWordId(word.id)).toEntity(nowMs = now, isCustom = false).also { wordDao.upsertWord(it) }
+                    val existing = wordDao.getWordBySpelling(word.word)
+                    when {
+                        existing == null -> word.copy(id = newWordId(word.id))
+                            .toEntity(nowMs = now, isCustom = false)
+                            .also { wordDao.upsertWord(it) }
+                        bookId == OXFORD_WORDBOOK_ID -> {
+                            val prior = existing.toDomain()
+                            val enriched = word.copy(
+                                id = existing.id,
+                                phoneticUk = word.phoneticUk.ifBlank { prior.phoneticUk },
+                                phoneticUs = word.phoneticUs.ifBlank { prior.phoneticUs },
+                                englishDefinition = word.englishDefinition.ifBlank { prior.englishDefinition },
+                                examples = word.examples.ifEmpty { prior.examples },
+                                phrases = word.phrases.ifEmpty { prior.phrases },
+                                rootsAndAffixes = word.rootsAndAffixes.ifBlank { prior.rootsAndAffixes },
+                                inflections = word.inflections.ifBlank { prior.inflections },
+                                tags = (prior.tags + word.tags).distinct(),
+                                audioUriUk = prior.audioUriUk,
+                                audioUriUs = prior.audioUriUs,
+                                customNote = prior.customNote,
+                                createdAtEpochMs = existing.createdAtEpochMs
+                            )
+                            enriched.toEntity(nowMs = now, isCustom = existing.isCustom)
+                                .also { wordDao.upsertWord(it) }
+                        }
+                        else -> existing
+                    }
                 }.distinctBy { it.id }
 
-                val bookId = envelope.id.ifBlank { "wb_seed_$bookIdx" }
                 wordbookDao.upsertWordbook(
                     WordbookEntity(
                         id = bookId,
