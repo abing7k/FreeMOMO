@@ -230,3 +230,6 @@ data class SyncChangeLogEntity(
     val synced: Boolean = false,
     val createdAtEpochMs: Long
 )
+
+@Entity(tableName = "selected_words")
+data class SelectedWordEntity(@PrimaryKey val wordId: String)

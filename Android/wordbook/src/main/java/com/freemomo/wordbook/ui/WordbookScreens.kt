@@ -32,12 +32,17 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -71,6 +76,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -79,6 +85,9 @@ import com.freemomo.domain.model.ExportScope
 import com.freemomo.domain.model.VocabularyWord
 import com.freemomo.domain.model.WordMemorySnapshot
 import com.freemomo.domain.model.WordbookCategory
+import com.freemomo.domain.model.WordbookSummary
+import com.freemomo.core.time.StudyDayCalculator
+import java.time.Instant
 import com.freemomo.domain.model.WordbookImportFormat
 import com.freemomo.domain.model.WordbookImportPreview
 import com.freemomo.ui.components.buildHighlightedSentence
@@ -95,22 +104,20 @@ fun WordbookHubScreen(
     viewModel: WordbookViewModel,
     dueReviewsCount: Int,
     remainingNewCount: Int,
-    onOpenWordDetail: (String) -> Unit,
-    onOpenFavorites: () -> Unit,
-    onOpenMistakeBook: () -> Unit,
-    onOpenMasteredList: () -> Unit,
-    onStartStudy: () -> Unit
+    studiedNewToday: Int,
+    onStartReview: () -> Unit,
+    onStartNew: () -> Unit,
+    onOpenWordDetail: (String) -> Unit
 ) {
     val books by viewModel.wordbooks.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val searchResults by viewModel.searchResults.collectAsStateWithLifecycle()
     val importPreview by viewModel.importPreview.collectAsStateWithLifecycle()
     val statusMsg by viewModel.statusMessage.collectAsStateWithLifecycle()
-    val favorites by viewModel.favorites.collectAsStateWithLifecycle()
-    val mistakes by viewModel.mistakes.collectAsStateWithLifecycle()
-    val mastered by viewModel.mastered.collectAsStateWithLifecycle()
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
+    var showActions by remember { mutableStateOf(false) }
+    var listMode by rememberSaveable { mutableStateOf<WordSelectionFilter?>(null) }
     var showQuotaDialog by remember { mutableStateOf(false) }
     var showTextImportDialog by remember { mutableStateOf(false) }
     var showAddWordDialog by remember { mutableStateOf(false) }
@@ -132,22 +139,60 @@ fun WordbookHubScreen(
     }
 
     val activeBook = books.firstOrNull { it.id == settings.activeWordbookId } ?: books.firstOrNull()
-    val extColors = LocalFreeMomoColors.current
+    val newWordsToChoose = (settings.dailyNewWordsGoal - studiedNewToday - (activeBook?.pendingSelectedWords ?: 0))
+        .coerceIn(0, activeBook?.unselectedWords ?: 0)
+
+    if (listMode != null && activeBook != null) {
+        WordSelectionScreen(
+            book = activeBook,
+            initialFilter = listMode!!,
+            todaySelectionLimit = newWordsToChoose,
+            dayRolloverHour = settings.dayRolloverHour,
+            viewModel = viewModel,
+            onOpenWordDetail = onOpenWordDetail,
+            onBack = { listMode = null }
+        )
+        return
+    }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("词书与选词") },
+                title = { Text("Books", style = MaterialTheme.typography.titleLarge) },
+                windowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                ),
                 actions = {
-                    IconButton(onClick = { showAddWordDialog = true }) {
-                        Icon(Icons.Default.Add, contentDescription = "添加单词")
-                    }
-                    IconButton(onClick = { importFileLauncher.launch("*/*") }) {
-                        Icon(Icons.Default.FileUpload, contentDescription = "导入词书文件")
-                    }
-                    IconButton(onClick = { showExportDialog = true }) {
-                        Icon(Icons.Default.FileDownload, contentDescription = "导出词书")
+                    Box {
+                        IconButton(onClick = { showActions = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "词书操作")
+                        }
+                        DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
+                            DropdownMenuItem(text = { Text("添加单词") }, onClick = {
+                                showActions = false
+                                showAddWordDialog = true
+                            })
+                            DropdownMenuItem(text = { Text("文本 / CSV 导入") }, onClick = {
+                                showActions = false
+                                showTextImportDialog = true
+                            })
+                            DropdownMenuItem(text = { Text("文件导入") }, onClick = {
+                                showActions = false
+                                importFileLauncher.launch("*/*")
+                            })
+                            DropdownMenuItem(text = { Text("导出词书") }, onClick = {
+                                showActions = false
+                                showExportDialog = true
+                            })
+                            if (activeBook?.isBuiltIn == false) {
+                                DropdownMenuItem(text = { Text("删除当前词书") }, onClick = {
+                                    showActions = false
+                                    deleteConfirmBookId = activeBook.id
+                                })
+                            }
+                        }
                     }
                 }
             )
@@ -159,12 +204,12 @@ fun WordbookHubScreen(
                 .padding(padding)
                 .background(MaterialTheme.colorScheme.background)
                 .testTag("wordbook_hub_screen"),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Search Bar matching Screenshot S02
             item {
-                OutlinedTextField(
+                TextField(
                     value = searchQuery,
                     onValueChange = {
                         searchQuery = it
@@ -176,7 +221,13 @@ fun WordbookHubScreen(
                     placeholder = { Text("搜索单词或释义", maxLines = 1) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(6.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent
+                    )
                 )
             }
 
@@ -214,17 +265,35 @@ fun WordbookHubScreen(
                         modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        WordbookActionTile(
-                            label = "每日新词量",
-                            value = settings.dailyNewWordsGoal.toString(),
+                        Surface(
                             onClick = { showQuotaDialog = true },
-                            modifier = Modifier.weight(1f).fillMaxHeight().testTag("card_daily_quota")
-                        )
+                            shape = RoundedCornerShape(6.dp),
+                            modifier = Modifier.weight(2.6f).fillMaxHeight().testTag("card_daily_quota")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        settings.dailyNewWordsGoal.toString(),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text("每日新词目标", style = MaterialTheme.typography.labelSmall)
+                                }
+                                Text(
+                                    "每日学习量 = 当日复习 + 当日新学",
+                                    modifier = Modifier.weight(1f),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        }
                         WordbookActionTile(
-                            label = "记忆模式",
-                            value = settings.studyMode.label,
-                            onClick = viewModel::cycleStudyMode,
-                            modifier = Modifier.weight(1f).fillMaxHeight()
+                            label = "记忆模式", value = settings.studyMode.label,
+                            onClick = viewModel::cycleStudyMode, modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                     }
                 }
@@ -234,188 +303,91 @@ fun WordbookHubScreen(
                         modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        WordbookActionTile(
-                            label = "待复习",
-                            value = dueReviewsCount.toString(),
-                            onClick = onStartStudy,
-                            modifier = Modifier.weight(1f).fillMaxHeight()
-                        )
-                        WordbookActionTile(
-                            label = "待新学",
-                            value = remainingNewCount.toString(),
-                            onClick = onStartStudy,
-                            modifier = Modifier.weight(1f).fillMaxHeight()
-                        )
-                        WordbookActionTile(
-                            label = "新词待学",
-                            value = (activeBook?.unlearnedWords ?: 0).toString(),
-                            onClick = onStartStudy,
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                            containerColor = extColors.feedbackForgot,
-                            contentColor = Color.White
+                        QueueTile("待复习", dueReviewsCount, onStartReview, Modifier.weight(1f).fillMaxHeight())
+                        QueueTile("待新学", remainingNewCount, onStartNew, Modifier.weight(1f).fillMaxHeight())
+                        QueueTile(
+                            "新词待选", newWordsToChoose, { listMode = WordSelectionFilter.UNSELECTED },
+                            Modifier.weight(1.6f).fillMaxHeight(), accent = true
                         )
                     }
                 }
 
-                // Current Active Wordbook Progress Card matching Screenshot S02
                 if (activeBook != null) {
                     item {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(activeBook.name, style = MaterialTheme.typography.titleMedium)
-                                val ratio = if (activeBook.totalWords > 0) {
-                                    activeBook.learnedWords.toFloat() / activeBook.totalWords.toFloat()
-                                } else 0f
-                                LinearProgressIndicator(
-                                    progress = { ratio.coerceIn(0f, 1f) },
-                                    color = extColors.feedbackVague,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp))
-                                )
-                                Text(
-                                    text = "已学 ${activeBook.learnedWords}  |  不熟 ${activeBook.unfamiliarWords}  |  未学 ${activeBook.unlearnedWords}  |  ${activeBook.learnedWords}/${activeBook.totalWords}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = "按每日 ${settings.dailyNewWordsGoal} 新词计算，预计还需 ${activeBook.estimatedDaysToFinish(settings.dailyNewWordsGoal)} 天完成",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Selected Words Quick Collections Card (Favorites / MistakeBook / Mastered)
-                item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Spacer(Modifier.width(8.dp))
-                                Text("分类词表与强化本", style = MaterialTheme.typography.titleMedium)
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                val tileColor = MaterialTheme.colorScheme.surfaceVariant
-                                WordbookActionTile(
-                                    "收藏夹", favorites.size.toString(), onOpenFavorites,
-                                    Modifier.weight(1f).fillMaxHeight(), containerColor = tileColor
-                                )
-                                WordbookActionTile(
-                                    "生词本", mistakes.size.toString(), onOpenMistakeBook,
-                                    Modifier.weight(1f).fillMaxHeight(), containerColor = tileColor
-                                )
-                                WordbookActionTile(
-                                    "已熟知", mastered.size.toString(), onOpenMasteredList,
-                                    Modifier.weight(1f).fillMaxHeight(), containerColor = tileColor
-                                )
+                        Surface(shape = RoundedCornerShape(6.dp)) {
+                            Column {
+                                ActiveBookProgress(activeBook, settings.dailyNewWordsGoal)
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth()
+                                        .clickable { listMode = WordSelectionFilter.ALL }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Icon(Icons.Default.Star, null, tint = MaterialTheme.colorScheme.primary)
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("已选单词 ${activeBook.selectedWords}", style = MaterialTheme.typography.titleMedium)
+                                        Text(
+                                            "全部 · 今日 · 顽固 · 熟知 · 暂停 · 待新学",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
 
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("词库", style = MaterialTheme.typography.titleMedium)
+                    Surface(shape = RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            OutlinedButton(
-                                onClick = { showTextImportDialog = true },
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
-                            ) {
-                                Text("文本 / CSV 导入", textAlign = TextAlign.Center)
-                            }
-                            OutlinedButton(
-                                onClick = { importFileLauncher.launch("*/*") },
-                                modifier = Modifier.weight(1f).fillMaxHeight(),
-                                shape = RoundedCornerShape(8.dp),
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
-                            ) {
-                                Text("文件导入", textAlign = TextAlign.Center)
+                            Text(
+                                "Word library",
+                                modifier = Modifier.background(
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    RoundedCornerShape(topEnd = 6.dp, bottomEnd = 6.dp)
+                                ).padding(horizontal = 12.dp, vertical = 4.dp),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            IconButton(onClick = { importFileLauncher.launch("*/*") }) {
+                                Icon(Icons.Default.Add, contentDescription = "导入词书文件")
                             }
                         }
                     }
                 }
 
-                // All Built-in & Imported Wordbooks
                 items(books, key = { it.id }) { book ->
                     val isSelected = book.id == activeBook?.id
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (isSelected) {
-                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-                            } else {
-                                MaterialTheme.colorScheme.surface
-                            }
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { viewModel.selectActiveWordbook(book.id) }
+                    Surface(
+                        onClick = { viewModel.selectActiveWordbook(book.id) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(6.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Box(
-                                modifier = Modifier
-                                    .size(40.dp)
+                                modifier = Modifier.size(30.dp)
                                     .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = book.category.badgeLetter,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Text(book.category.badgeLetter, style = MaterialTheme.typography.labelMedium)
                             }
-                            Spacer(Modifier.width(12.dp))
-                            Column(
+                            Text(
+                                "${book.name} (${book.totalWords})",
                                 modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(book.name, style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    text = "共 ${book.totalWords} 词 · 已学 ${book.learnedWords}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                if (isSelected) {
-                                    Text(
-                                        text = "当前在学",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-                            if (!isSelected && !book.isBuiltIn) {
-                                IconButton(onClick = { deleteConfirmBookId = book.id }) {
-                                    Icon(Icons.Default.DeleteOutline, contentDescription = "删除词书")
-                                }
-                            }
+                                style = MaterialTheme.typography.bodyLarge
+                            )
                         }
                     }
                 }
@@ -498,6 +470,191 @@ fun WordbookHubScreen(
 }
 
 @Composable
+private fun QueueTile(
+    label: String,
+    count: Int,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    accent: Boolean = false
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick,
+        modifier = modifier,
+        shape = RoundedCornerShape(6.dp),
+        color = if (accent) LocalFreeMomoColors.current.feedbackForgot else colors.surface,
+        contentColor = if (accent) Color.White else colors.onSurface,
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 5.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("$label $count", style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ActiveBookProgress(book: WordbookSummary, dailyGoal: Int) {
+    val colors = MaterialTheme.colorScheme
+    val extColors = LocalFreeMomoColors.current
+    val segments = listOf(
+        Triple("一般", book.generalWords, extColors.feedbackVague),
+        Triple("不熟", book.unfamiliarWords, extColors.feedbackForgot),
+        Triple("熟知", book.masteredWords, colors.primary),
+        Triple("暂停", book.suspendedWords, colors.outline),
+        Triple("待新学", book.pendingSelectedWords, extColors.feedbackKnown),
+        Triple("未选", book.unselectedWords, colors.surfaceVariant)
+    )
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Text(book.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp)).background(colors.surfaceVariant)) {
+            segments.filter { it.second > 0 }.forEach { (_, count, color) ->
+                Spacer(Modifier.weight(count.toFloat()).fillMaxHeight().background(color))
+            }
+        }
+        androidx.compose.foundation.layout.FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            segments.filter { it.first in listOf("一般", "不熟", "未选") || it.second > 0 }.forEach { (label, count, color) ->
+                Text(
+                    "$label $count",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (label == "未选" || label == "暂停") colors.onSurfaceVariant else color
+                )
+            }
+            Text(
+                "${book.selectedWords}/${book.totalWords}",
+                style = MaterialTheme.typography.labelMedium,
+                color = colors.onSurfaceVariant
+            )
+        }
+        val days = book.estimatedDaysToFinish(dailyGoal)
+        val estimate = when {
+            book.totalWords == 0 -> "词书暂无单词"
+            days == 0 -> "已覆盖全书"
+            days < 30 -> "预计还需 $days 天完成首轮学习"
+            else -> "预计还需约 ${1 + (days - 1) / 30} 个月完成首轮学习"
+        }
+        Text(estimate, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+    }
+}
+
+private enum class WordSelectionFilter(val label: String) {
+    ALL("全部"), TODAY("今日"), MISTAKES("顽固"), MASTERED("熟知"),
+    PAUSED("暂停"), PENDING("待新学"), UNSELECTED("未选")
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WordSelectionScreen(
+    book: WordbookSummary,
+    initialFilter: WordSelectionFilter,
+    todaySelectionLimit: Int,
+    dayRolloverHour: Int,
+    viewModel: WordbookViewModel,
+    onOpenWordDetail: (String) -> Unit,
+    onBack: () -> Unit
+) {
+    androidx.activity.compose.BackHandler(onBack = onBack)
+    var filter by rememberSaveable(initialFilter) { mutableStateOf(initialFilter) }
+    val flow = remember(book.id) { viewModel.observeWordChoices(book.id) }
+    val words by flow.collectAsStateWithLifecycle(initialValue = emptyList())
+    val status by viewModel.statusMessage.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(status) {
+        status?.let { snackbar.showSnackbar(it); viewModel.clearStatusMessage() }
+    }
+    val now = Instant.now()
+    val todayEnd = StudyDayCalculator.endOfStudyDay(
+        StudyDayCalculator.logicalDate(now, dayRolloverHour), dayRolloverHour
+    ).toEpochMilli()
+    val visible = remember(words, filter, todayEnd) {
+        words.filter { item ->
+            when (filter) {
+                WordSelectionFilter.ALL -> item.isSelected
+                WordSelectionFilter.TODAY -> item.isSelected && !item.isSuspended && !item.isMastered &&
+                    (!item.isLearned || (item.dueAt ?: Long.MAX_VALUE) <= todayEnd)
+                WordSelectionFilter.MISTAKES -> item.isSelected && item.isMistake
+                WordSelectionFilter.MASTERED -> item.isMastered
+                WordSelectionFilter.PAUSED -> item.isSuspended
+                WordSelectionFilter.PENDING -> item.isSelected && !item.isLearned
+                WordSelectionFilter.UNSELECTED -> !item.isSelected
+            }
+        }
+    }
+    Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
+        topBar = {
+            TopAppBar(
+                title = { Text(if (filter == WordSelectionFilter.UNSELECTED) "新词待选" else "已选单词") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            androidx.compose.foundation.lazy.LazyRow(
+                contentPadding = PaddingValues(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                items(WordSelectionFilter.entries) { choice ->
+                    FilterChip(
+                        selected = choice == filter, onClick = { filter = choice },
+                        label = { Text(choice.label) }
+                    )
+                }
+            }
+            if (filter == WordSelectionFilter.UNSELECTED && todaySelectionLimit > 0 && visible.isNotEmpty()) {
+                val batch = visible.take(todaySelectionLimit)
+                TextButton(
+                    onClick = { viewModel.selectWords(book.id, batch.mapTo(mutableSetOf()) { it.wordId }) },
+                    modifier = Modifier.padding(horizontal = 8.dp)
+                ) { Text("按词书顺序选入 ${batch.size} 词") }
+            }
+            if (visible.isEmpty()) {
+                Text("当前分类没有单词", modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            androidx.compose.runtime.key(filter) {
+                LazyColumn {
+                    items(visible, key = { it.wordId }) { item ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f).clickable { onOpenWordDetail(item.wordId) }
+                                    .padding(vertical = 8.dp)
+                            ) {
+                                Text(item.word, style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    item.definition, style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (!item.isLearned) {
+                                TextButton(onClick = {
+                                    if (item.isSelected) viewModel.deselectWord(item.wordId)
+                                    else viewModel.selectWords(book.id, setOf(item.wordId))
+                                }) { Text(if (item.isSelected) "取消选择" else "选入") }
+                            }
+                        }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun WordbookActionTile(
     label: String,
     value: String,
@@ -509,12 +666,12 @@ private fun WordbookActionTile(
     Surface(
         onClick = onClick,
         modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(6.dp),
         color = containerColor,
         contentColor = contentColor
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
         ) {

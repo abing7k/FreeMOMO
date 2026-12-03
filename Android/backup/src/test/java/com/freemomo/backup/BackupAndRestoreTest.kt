@@ -10,6 +10,7 @@ import com.freemomo.database.entity.LearningRecordEntity
 import com.freemomo.database.entity.MemoryStateEntity
 import com.freemomo.database.entity.MistakeWordEntity
 import com.freemomo.database.entity.ReviewRecordEntity
+import com.freemomo.database.entity.SelectedWordEntity
 import com.freemomo.database.entity.WordEntity
 import com.freemomo.database.entity.WordbookEntity
 import com.freemomo.database.entity.WordbookWordCrossRef
@@ -90,6 +91,7 @@ class BackupAndRestoreTest {
     fun fullBackupZip_checksumTamperRejection_andAtomicRestore_preserveCompleteState() = runTest {
         val now = 1_733_000_000_000L
         seedSampleStudyState(now)
+        db.wordbookDao().addSelections(listOf(SelectedWordEntity("w_snapshot")))
 
         val validZip = File(context.cacheDir, "FreeMOMO_Test_Backup.zip")
         if (validZip.exists()) validZip.delete()
@@ -106,7 +108,7 @@ class BackupAndRestoreTest {
 
         ZipFile(validZip).use { zf ->
             assertNotNull(zf.getEntry("FreeMOMO_Backup/manifest.json"))
-            assertNotNull(zf.getEntry("FreeMOMO_Backup/database.sqlite"))
+            assertEquals(2, manifest.backupFormatVersion)
             assertNotNull(zf.getEntry("FreeMOMO_Backup/wordbooks/database_snapshot.json"))
             assertNotNull(zf.getEntry("FreeMOMO_Backup/wordbooks/custom_wordbooks.json"))
             assertNotNull(zf.getEntry("FreeMOMO_Backup/media/README.txt"))
@@ -151,6 +153,7 @@ class BackupAndRestoreTest {
         db.openHelper.writableDatabase.execSQL("DELETE FROM words")
         db.openHelper.writableDatabase.execSQL("DELETE FROM memory_states")
         db.openHelper.writableDatabase.execSQL("DELETE FROM review_records")
+        db.wordbookDao().removeSelection("w_snapshot")
         settingsRepo.updateSettings { it.copy(dailyNewWordsGoal = 10) }
         assertEquals(0, db.wordDao().countWords())
 
@@ -161,8 +164,13 @@ class BackupAndRestoreTest {
         assertEquals(1, db.studyRecordDao().countReviewRecords())
         assertEquals(1, db.collectionDao().countFavorites())
         assertEquals(1, db.collectionDao().countActiveMistakes())
-        assertEquals(180, settingsRepo.getSettings().dailyNewWordsGoal)
-        assertEquals(1.12, settingsRepo.getSettings().personalMemoryFactor, 1e-6)
+        assertEquals(180, db.systemMetaDao().getUserSettings()?.dailyNewWordsGoal)
+        assertEquals(1.12, requireNotNull(db.systemMetaDao().getUserSettings()).personalMemoryFactor, 1e-6)
+        assertEquals(listOf(SelectedWordEntity("w_snapshot")), db.wordbookDao().getSelections())
+        val recovery = File(context.filesDir, "backups").listFiles().orEmpty()
+            .single { it.name.startsWith("FreeMOMO_PreRestore_") }
+        assertEquals("恢复前自动备份", backupRepo.inspectBackupZip(recovery).manifest.note)
+        recovery.delete()
 
         validZip.delete()
         tamperedZip.delete()

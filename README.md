@@ -1,4 +1,4 @@
-# FreeMOMO v1.0.1
+# FreeMOMO v1.0.2
 
 **FreeMOMO 是一款以墨墨背单词的学习体验为参考、基于墨墨公开 SSP-MMC/DHP 研究算法独立实现的本地化开源背词软件。** 核心复习调度使用同一公开研究模型的 Kotlin/JVM 实现，学习数据存储在设备本地。
 
@@ -20,9 +20,9 @@ FreeMOMO 的产品适配层增加了三档反馈中的“模糊”、日内重�
 
 我们特别感谢 MaiMemo, Inc. 将 SSP-MMC 研究代码以 MIT 许可公开，并感谢论文作者 Junyao Ye、Jingyong Su、Yilong Cao 的研究工作。
 
-## Android v1.0.1
+## Android v1.0.2
 
-- 应用版本 `1.0.1`，Android `versionCode` `101`
+- 应用版本 `1.0.2`，Android `versionCode` `102`
 - 应用 ID `org.freemomo.app`
 - 最低系统版本 Android 8.0（API 26）
 - 构建要求 JDK 17 和 Android SDK 35
@@ -35,9 +35,15 @@ cd Android
 ./gradlew assembleRelease
 ```
 
-Release APK 输出到 `Android/app/build/outputs/apk/release/app-release.apk`。安装包可从 [GitHub Release](https://github.com/abing7k/FreeMOMO/releases/tag/v1.0.1) 下载。在 Assets 中选择 `FreeMOMO-Android-v1.0.1.apk`。改动见 [更新日志](CHANGELOG.md)。
+Release APK 输出到 `Android/app/build/outputs/apk/release/app-release.apk`。安装包可从 [GitHub Release](https://github.com/abing7k/FreeMOMO/releases/tag/v1.0.2) 下载。在 Assets 中选择 `FreeMOMO-Android-v1.0.2.apk`。改动见 [更新日志](CHANGELOG.md)。
 
 本机 Release 签名密钥和 `Android/signing/release.properties` 不纳入源码仓库。请妥善保管私钥，后续 Android 更新必须使用同一密钥签名。
+
+## 选词与本机数据
+
+在「选词」打开「新词待选」，可逐词选入或按词书顺序填满今天的目标。选入后会进入「待新学」，首次学习后进入「一般」「不熟」等记忆分类。全书完成预估以剩余未首学词数和每日新词目标计算，复习时间另计。
+
+在「我的 → 数据管理」可导出 ZIP 到应用外。备份包含选词、词书、学习记录、统计和设置，恢复前会先保留当前本机数据的 ZIP 快照。待新学的选词通过 ZIP 迁移。应用内备份随本机初始化一起清除，导出的文件和服务器上的 WebDAV 数据仍然保留。
 
 ## 许可
 

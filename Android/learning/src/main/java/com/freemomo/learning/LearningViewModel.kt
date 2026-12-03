@@ -13,6 +13,7 @@ import com.freemomo.domain.repository.SettingsRepository
 import com.freemomo.domain.repository.StudyRepository
 import com.freemomo.domain.repository.WordbookRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -32,7 +33,9 @@ data class ActiveStudySessionUiState(
     val showExampleChinese: Boolean = true,
     val sessionCompletedBanner: Boolean = false,
     val cardShownTimestampMs: Long = System.currentTimeMillis(),
-    val cardRevealedTimestampMs: Long? = null
+    val cardRevealedTimestampMs: Long? = null,
+    val isSaving: Boolean = false,
+    val error: String? = null
 ) {
     val currentCard: StudySessionCard?
         get() = queue.firstOrNull()
@@ -68,14 +71,21 @@ class LearningViewModel @Inject constructor(
         includeDueReviews: Boolean = true,
         mistakeBookOnly: Boolean = false
     ) {
+        if (_sessionState.value.isLoading || _sessionState.value.isSaving) return
+        _sessionState.update { it.copy(isLoading = true, sessionCompletedBanner = false, error = null) }
         viewModelScope.launch {
-            _sessionState.update { it.copy(isLoading = true, sessionCompletedBanner = false) }
-            val settings = settingsRepository.getSettings()
-            val builtQueue = studyRepository.buildStudySessionQueue(
-                includeNewWords = includeNewWords,
-                includeDueReviews = includeDueReviews,
-                mistakeBookOnly = mistakeBookOnly
-            )
+            val (settings, builtQueue) = try {
+                settingsRepository.getSettings() to studyRepository.buildStudySessionQueue(
+                    includeNewWords = includeNewWords,
+                    includeDueReviews = includeDueReviews,
+                    mistakeBookOnly = mistakeBookOnly
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _sessionState.update { it.copy(isLoading = false, error = "读取学习队列失败，请重试。") }
+                return@launch
+            }
             val nowMs = System.currentTimeMillis()
             _sessionState.value = ActiveStudySessionUiState(
                 isInSession = builtQueue.isNotEmpty(),
@@ -97,7 +107,12 @@ class LearningViewModel @Inject constructor(
         }
     }
 
+    fun clearError() {
+        _sessionState.update { it.copy(error = null) }
+    }
+
     fun exitSession() {
+        if (_sessionState.value.isSaving) return
         _sessionState.update { it.copy(isInSession = false, sessionCompletedBanner = false) }
     }
 
@@ -149,7 +164,7 @@ class LearningViewModel @Inject constructor(
         val current = state.currentCard ?: return
         val nowMs = System.currentTimeMillis()
         val duration = (nowMs - state.cardShownTimestampMs).coerceIn(200L, 120_000L)
-        viewModelScope.launch {
+        saveFeedback {
             studyRepository.markWordMastered(
                 wordId = current.snapshot.word.id,
                 isMastered = true,
@@ -166,7 +181,7 @@ class LearningViewModel @Inject constructor(
         val recallLatency = ((state.cardRevealedTimestampMs ?: nowMs) - state.cardShownTimestampMs).coerceIn(100L, 60_000L)
         val totalDuration = (nowMs - state.cardShownTimestampMs).coerceIn(200L, 180_000L)
 
-        viewModelScope.launch {
+        saveFeedback {
             val requeued = studyRepository.submitCardFeedback(
                 card = current,
                 rating = rating,
@@ -182,6 +197,23 @@ class LearningViewModel @Inject constructor(
         }
     }
 
+    private fun saveFeedback(save: suspend () -> Unit) {
+        val state = _sessionState.value
+        if (!state.isInSession || state.isSaving) return
+        _sessionState.update { it.copy(isSaving = true, error = null) }
+        viewModelScope.launch {
+            try {
+                save()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                _sessionState.update { it.copy(error = "学习反馈未能保存，请重试。") }
+            } finally {
+                _sessionState.update { it.copy(isSaving = false) }
+            }
+        }
+    }
+
     private fun advanceQueue(requeuedCard: StudySessionCard?, delayCards: Int) {
         val settings = settingsState.value
         val oldQueue = _sessionState.value.queue
@@ -191,12 +223,7 @@ class LearningViewModel @Inject constructor(
         val nextCompleted = if (requeuedCard == null) {
             _sessionState.value.completedCount + 1
         } else {
-            val insertIdx = delayCards.coerceIn(1, (remaining.size).coerceAtLeast(0))
-            if (remaining.isEmpty()) {
-                remaining.add(requeuedCard)
-            } else {
-                remaining.add(insertIdx.coerceAtMost(remaining.size), requeuedCard)
-            }
+            remaining.add(reinforcementInsertIndex(remaining.size, delayCards), requeuedCard)
             _sessionState.value.completedCount
         }
 
@@ -218,3 +245,7 @@ class LearningViewModel @Inject constructor(
         }
     }
 }
+
+
+internal fun reinforcementInsertIndex(remainingCards: Int, delayCards: Int): Int =
+    delayCards.coerceIn(0, remainingCards)

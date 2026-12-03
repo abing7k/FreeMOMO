@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -18,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.freemomo.app.ui.ResetDataDialog
 import com.freemomo.algorithm.model.ReviewRating
 import com.freemomo.algorithm.model.ReviewSchedule
 import com.freemomo.domain.model.StudyMode
@@ -49,6 +52,30 @@ class FreeMomoComposeUiTest {
 
     @get:Rule
     val composeRule = createComposeRule()
+
+    @Test
+    fun resettingRequiresThreeConfirmationsAndFiveSeconds() {
+        var confirmed = false
+        val startedAt = 1_000L
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setContent {
+            FreeMomoTheme {
+                ResetDataDialog({}, { confirmed = true }, { startedAt + composeRule.mainClock.currentTime })
+            }
+        }
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithText("继续").performClick()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithText("进入最终确认").performClick()
+        composeRule.mainClock.advanceTimeByFrame()
+        composeRule.onNodeWithTag("btn_confirm_reset").assertIsNotEnabled()
+        composeRule.mainClock.advanceTimeBy(4_000)
+        composeRule.onNodeWithTag("btn_confirm_reset").assertIsNotEnabled()
+        assertTrue(!confirmed)
+        composeRule.mainClock.advanceTimeBy(1_200)
+        composeRule.onNodeWithTag("btn_confirm_reset").assertIsEnabled().performClick()
+        assertTrue(confirmed)
+    }
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)

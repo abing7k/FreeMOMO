@@ -278,6 +278,7 @@ class WebDavSyncTest {
 
         // Meanwhile Device B (this phone) reviewed the SAME word 'w_converge' offline as VAGUE at T2 (20:00Z)
         val t2 = Instant.parse("2026-12-02T20:00:00Z")
+        wordbookRepo.selectNewWords(bookId, setOf("w_converge"))
         val localQueue = studyRepo.buildStudySessionQueue(now = t2)
         val convergeCard = localQueue.first { it.snapshot.word.id == "w_converge" }
         studyRepo.submitCardFeedback(

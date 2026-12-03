@@ -80,6 +80,22 @@ class WordbookViewModel @Inject constructor(
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
+    fun observeWordChoices(bookId: String) = wordbookRepository.observeWordChoices(bookId)
+
+    fun selectWords(bookId: String, wordIds: Set<String>) {
+        viewModelScope.launch {
+            runCatching { wordbookRepository.selectNewWords(bookId, wordIds) }
+                .onFailure { _statusMessage.value = "保存选词失败：${it.message}" }
+        }
+    }
+
+    fun deselectWord(wordId: String) {
+        viewModelScope.launch {
+            runCatching { wordbookRepository.deselectNewWord(wordId) }
+                .onFailure { _statusMessage.value = "取消选词失败：${it.message}" }
+        }
+    }
+
     fun clearStatusMessage() {
         _statusMessage.value = null
     }

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -87,6 +88,15 @@ fun StudyTabRootScreen(
     val settings by viewModel.settingsState.collectAsStateWithLifecycle()
     val session by viewModel.sessionState.collectAsStateWithLifecycle()
 
+    session.error?.let { message ->
+        AlertDialog(
+            onDismissRequest = viewModel::clearError,
+            title = { Text("学习进度") },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = viewModel::clearError) { Text("知道了") } }
+        )
+    }
+
     if (session.isInSession && session.currentCard != null) {
         StudySessionCardScreen(
             sessionState = session,
@@ -108,9 +118,19 @@ fun StudyTabRootScreen(
             dailyGoal = settings.dailyNewWordsGoal,
             studyMode = settings.studyMode,
             sessionCompleted = session.sessionCompletedBanner,
-            onStartMixedSession = { viewModel.startSession(includeNewWords = true, includeDueReviews = true) },
+            onStartMixedSession = {
+                if (dashboard?.let { it.dueReviewsCount == 0 && it.remainingNewWordsToday == 0 &&
+                        (it.activeWordbook?.unselectedWords ?: 0) > 0 } == true) {
+                    onNavigateToWordbooks()
+                } else {
+                    viewModel.startSession(includeNewWords = true, includeDueReviews = true)
+                }
+            },
             onStartReviewOnly = onNavigateToReviewQueue,
-            onStartNewOnly = { viewModel.startSession(includeNewWords = true, includeDueReviews = false) },
+            onStartNewOnly = {
+                if (dashboard?.remainingNewWordsToday == 0) onNavigateToWordbooks()
+                else viewModel.startSession(includeNewWords = true, includeDueReviews = false)
+            },
             onStartMistakeDrill = { viewModel.startSession(mistakeBookOnly = true) },
             onOpenWordbooks = onNavigateToWordbooks
         )
@@ -218,7 +238,7 @@ fun HomeDashboardScreen(
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "本轮计划内的待复习与新词已全部完成！你可以随时在“选词”页上调每日新词目标继续加练。",
+                            text = "当前学习队列已完成。可在选词页继续选入新词。",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
@@ -645,6 +665,7 @@ fun StudySessionCardScreen(
                         backgroundColor = extColors.feedbackKnown,
                         darkTheme = extColors.isDark,
                         modifier = Modifier.weight(1f).testTag("btn_rating_known"),
+                        enabled = !sessionState.isSaving,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSubmitRating(ReviewRating.KNOWN)
@@ -656,6 +677,7 @@ fun StudySessionCardScreen(
                         backgroundColor = extColors.feedbackVague,
                         darkTheme = extColors.isDark,
                         modifier = Modifier.weight(1f).testTag("btn_rating_vague"),
+                        enabled = !sessionState.isSaving,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSubmitRating(ReviewRating.VAGUE)
@@ -667,6 +689,7 @@ fun StudySessionCardScreen(
                         backgroundColor = extColors.feedbackForgot,
                         darkTheme = extColors.isDark,
                         modifier = Modifier.weight(1f).testTag("btn_rating_forgot"),
+                        enabled = !sessionState.isSaving,
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             onSubmitRating(ReviewRating.FORGOT)
@@ -906,11 +929,13 @@ private fun RatingActionButton(
     subtitle: String,
     backgroundColor: Color,
     darkTheme: Boolean,
+    enabled: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.height(50.dp),
         shape = RoundedCornerShape(8.dp),
         contentPadding = PaddingValues(horizontal = 3.dp, vertical = 3.dp),

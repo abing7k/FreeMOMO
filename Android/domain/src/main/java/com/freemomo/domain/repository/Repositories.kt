@@ -14,6 +14,7 @@ import com.freemomo.domain.model.UserLearningSettings
 import com.freemomo.domain.model.VocabularyWord
 import com.freemomo.domain.model.WebDavConfig
 import com.freemomo.domain.model.WordMemorySnapshot
+import com.freemomo.domain.model.WordChoice
 import com.freemomo.domain.model.WordbookCategory
 import com.freemomo.domain.model.WordbookImportFormat
 import com.freemomo.domain.model.WordbookImportPreview
@@ -31,6 +32,9 @@ interface SettingsRepository {
 
 interface WordbookRepository {
     fun observeWordbooks(): Flow<List<WordbookSummary>>
+    fun observeWordChoices(bookId: String): Flow<List<WordChoice>>
+    suspend fun selectNewWords(bookId: String, wordIds: Set<String>)
+    suspend fun deselectNewWord(wordId: String)
     fun observeFavorites(): Flow<List<WordMemorySnapshot>>
     fun observeMistakeWords(): Flow<List<WordMemorySnapshot>>
     fun observeMasteredWords(): Flow<List<WordMemorySnapshot>>

@@ -1,5 +1,7 @@
 package com.freemomo.app.ui
 
+import android.app.ActivityManager
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -51,6 +54,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -80,23 +84,27 @@ fun ProfileAndSettingsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val webDav by viewModel.webDavConfig.collectAsStateWithLifecycle()
     var showAlgoInfoDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(MaterialTheme.colorScheme.surface)
             .testTag("profile_settings_screen"),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(0.dp)
     ) {
         // Local Learner Profile Card matching Screenshot S05 (Zero Account / Zero Paywall)
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Card(
+                shape = RoundedCornerShape(0.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("FreeMOMO 本地学习者", style = MaterialTheme.typography.headlineSmall)
+                        Text("FreeMOMO 本地学习者", style = MaterialTheme.typography.titleLarge)
                         Text(
-                            text = "无需注册登录 · 词量上限：无限制 ∞",
+                            text = "本地学习记录",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -109,7 +117,7 @@ fun ProfileAndSettingsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 14.dp),
+                                .padding(vertical = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             ProfileStatCol("${overview?.currentStreakDays ?: 0}/${overview?.maxStreakDays ?: 0}", "连续 / 最长", Modifier.weight(1f))
@@ -121,10 +129,15 @@ fun ProfileAndSettingsScreen(
             }
         }
 
+        item { ProfileSectionDivider() }
+
         // Core Study Metrics matching Screenshot S05/S06 green pill rows
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Card(
+                shape = RoundedCornerShape(0.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 14.dp)) {
                     SettingMetricRow("单词容量上限", "∞ 无限制")
                     HorizontalDivider()
                     SettingMetricRow("已规划记忆的单词量", "${overview?.totalPlannedWords ?: 0}")
@@ -136,12 +149,17 @@ fun ProfileAndSettingsScreen(
             }
         }
 
+        item { ProfileSectionDivider() }
+
         // Quick Navigation to Data Management (Backup + WebDAV) & Collections
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+            Card(
+                shape = RoundedCornerShape(0.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 14.dp)) {
                     NavEntryRow(
-                        title = "数据管理（一键 ZIP 备份恢复 · WebDAV 同步）",
+                        title = "数据管理",
                         subtitle = if (webDav.enabled) "WebDAV 已启用 · ${webDav.lastSyncStatus}" else "纯本地存储模式 · 支持跨设备迁移",
                         onClick = onOpenDataManagement,
                         testTag = "row_open_data_management"
@@ -162,12 +180,17 @@ fun ProfileAndSettingsScreen(
             }
         }
 
+        item { ProfileSectionDivider() }
+
         // Theme, Pronunciation, Rollover, and Algorithm Transparency matching Screenshot S06
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Card(
+                shape = RoundedCornerShape(0.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text("外观与学习偏好设置", style = MaterialTheme.typography.titleMedium)
 
@@ -216,6 +239,20 @@ fun ProfileAndSettingsScreen(
                         title = "SSP-MMC 算法说明",
                         subtitle = "个人自适应记忆因子 θ = %.2f · KDD 2022 MIT 公开模型".format(settings.personalMemoryFactor),
                         onClick = { showAlgoInfoDialog = true }
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    NavEntryRow(
+                        title = "GitHub 项目地址",
+                        subtitle = "github.com/abing7k/FreeMOMO",
+                        onClick = {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/abing7k/FreeMOMO"))
+                            try {
+                                context.startActivity(intent)
+                            } catch (_: android.content.ActivityNotFoundException) {
+                                android.widget.Toast.makeText(context, "请在浏览器打开 github.com/abing7k/FreeMOMO", android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        },
+                        testTag = "row_open_github"
                     )
                 }
             }
@@ -267,8 +304,11 @@ fun ProfileAndSettingsScreen(
 @Composable
 fun DataManagementScreen(
     viewModel: ProfileAndDataViewModel,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onDataRestored: () -> Unit
 ) {
+    val context = LocalContext.current
+    var showReset by remember { mutableStateOf(false) }
     val backups by viewModel.backups.collectAsStateWithLifecycle()
     val webDav by viewModel.webDavConfig.collectAsStateWithLifecycle()
     val restorePreview by viewModel.pendingRestorePreview.collectAsStateWithLifecycle()
@@ -520,7 +560,26 @@ fun DataManagementScreen(
                     }
                 }
             }
+            item {
+                TextButton(
+                    enabled = !isBusy,
+                    onClick = { showReset = true },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.testTag("btn_open_reset")
+                ) { Text("初始化本机数据") }
+            }
         }
+    }
+
+    if (showReset) {
+        ResetDataDialog(
+            onDismiss = { showReset = false },
+            onConfirm = {
+                showReset = false
+                val manager = context.getSystemService(ActivityManager::class.java)
+                if (manager?.clearApplicationUserData() != true) viewModel.reportResetFailure()
+            }
+        )
     }
 
     restorePreview?.let { (_, info) ->
@@ -530,6 +589,7 @@ fun DataManagementScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("SHA-256 完整性校验：已通过 ✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                    Text("恢复会替换本机数据，继续前将自动保存一份当前数据的恢复前备份。")
                     Text("备份时间：${dateFmt.format(Date(info.manifest.createdAtEpochMs))}")
                     Text("包含词书：${info.manifest.wordbookCount} 本  ·  词条：${info.manifest.wordCount} 个")
                     Text("记忆状态：${info.manifest.memoryStateCount} 条  ·  复习记录：${info.manifest.reviewRecordCount} 条")
@@ -540,13 +600,18 @@ fun DataManagementScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = viewModel::confirmRestore) { Text("确认覆盖恢复") }
+                Button(onClick = { viewModel.confirmRestore(onDataRestored) }, enabled = !isBusy) { Text("确认覆盖恢复") }
             },
             dismissButton = {
                 TextButton(onClick = viewModel::dismissRestorePreview) { Text("取消") }
             }
         )
     }
+}
+
+@Composable
+private fun ProfileSectionDivider() {
+    Spacer(Modifier.fillMaxWidth().height(7.dp).background(MaterialTheme.colorScheme.background))
 }
 
 @Composable
@@ -576,12 +641,12 @@ private fun SettingMetricRow(title: String, badgeText: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 12.dp),
+            .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        MetricPillBadge(text = badgeText)
+        MetricPillBadge(text = badgeText, modifier = Modifier.width(88.dp))
     }
 }
 
@@ -597,7 +662,7 @@ private fun NavEntryRow(
             .fillMaxWidth()
             .let { if (testTag != null) it.testTag(testTag) else it }
             .clickable { onClick() }
-            .padding(vertical = 12.dp),
+            .padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {

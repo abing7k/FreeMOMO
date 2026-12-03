@@ -15,6 +15,7 @@ import com.freemomo.database.dao.SystemMetaDao
 import com.freemomo.database.dao.WordDao
 import com.freemomo.database.dao.WordbookDao
 import com.freemomo.database.entity.FavoriteWordEntity
+import com.freemomo.database.entity.SelectedWordEntity
 import com.freemomo.database.entity.SyncChangeLogEntity
 import com.freemomo.database.entity.WordbookEntity
 import com.freemomo.database.entity.WordbookWordCrossRef
@@ -23,6 +24,7 @@ import com.freemomo.domain.model.ExportScope
 import com.freemomo.domain.model.FieldMappingConfig
 import com.freemomo.domain.model.VocabularyWord
 import com.freemomo.domain.model.WordMemorySnapshot
+import com.freemomo.domain.model.WordChoice
 import com.freemomo.domain.model.WordbookCategory
 import com.freemomo.domain.model.WordbookImportFormat
 import com.freemomo.domain.model.WordbookImportPreview
@@ -30,7 +32,15 @@ import com.freemomo.domain.model.WordbookSummary
 import com.freemomo.domain.repository.SettingsRepository
 import com.freemomo.domain.repository.WordbookRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -54,57 +64,65 @@ class WordbookRepositoryImpl @Inject constructor(
     private val settingsRepository: SettingsRepository
 ) : WordbookRepository {
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     override fun observeWordbooks(): Flow<List<WordbookSummary>> =
-        combine(
-            wordbookDao.observeAllWordbooks(),
-            memoryDao.observeAllMemoryStates()
-        ) { books, states ->
-            val stateByWord = states.associateBy { it.wordId }
-            val now = Instant.now()
-            val settings = settingsRepository.getSettings()
-            val endOfToday = StudyDayCalculator.endOfStudyDay(
-                StudyDayCalculator.logicalDate(now, settings.dayRolloverHour),
-                settings.dayRolloverHour
-            ).toEpochMilli()
-
-            books.map { book ->
-                val bookWords = wordbookDao.getWordsForBook(book.id)
-                var learned = 0
-                var mastered = 0
-                var unfamiliar = 0
-                var due = 0
-                bookWords.forEach { w ->
-                    val st = stateByWord[w.id]
-                    if (st != null) {
-                        learned++
-                        if (st.isMastered) {
-                            mastered++
-                        } else {
-                            if (st.halfLifeDays < 5.0 || st.lapses > 0) unfamiliar++
-                            if ((st.nextReviewAtEpochMs ?: Long.MAX_VALUE) <= endOfToday && !st.isSuspended) {
-                                due++
-                            }
-                        }
+        settingsRepository.settingsFlow.map { it.dayRolloverHour }.distinctUntilChanged()
+            .flatMapLatest { hour ->
+                flow {
+                    while (true) {
+                        val now = Instant.now()
+                        val end = StudyDayCalculator.endOfStudyDay(StudyDayCalculator.logicalDate(now, hour), hour)
+                        emit(end.toEpochMilli())
+                        delay((end.toEpochMilli() - now.toEpochMilli() + 1).coerceAtLeast(1))
                     }
+                }.flowOn(Dispatchers.Default).flatMapLatest(wordbookDao::observeProgress)
+            }.map { rows ->
+                rows.map { (book, total, learned, pending, mastered, unfamiliar, suspended, due) ->
+                    WordbookSummary(
+                        id = book.id,
+                        name = book.name,
+                        category = runCatching { WordbookCategory.valueOf(book.category) }.getOrDefault(WordbookCategory.CUSTOM),
+                        description = book.description,
+                        author = book.author,
+                        license = book.license,
+                        isBuiltIn = book.isBuiltIn,
+                        totalWords = total,
+                        learnedWords = learned,
+                        masteredWords = mastered,
+                        unfamiliarWords = unfamiliar,
+                        dueReviewWords = due,
+                        createdAtEpochMs = book.createdAtEpochMs,
+                        updatedAtEpochMs = book.updatedAtEpochMs,
+                        pendingSelectedWords = pending,
+                        suspendedWords = suspended
+                    )
                 }
-                WordbookSummary(
-                    id = book.id,
-                    name = book.name,
-                    category = runCatching { WordbookCategory.valueOf(book.category) }.getOrDefault(WordbookCategory.CUSTOM),
-                    description = book.description,
-                    author = book.author,
-                    license = book.license,
-                    isBuiltIn = book.isBuiltIn,
-                    totalWords = bookWords.size,
-                    learnedWords = learned,
-                    masteredWords = mastered,
-                    unfamiliarWords = unfamiliar,
-                    dueReviewWords = due,
-                    createdAtEpochMs = book.createdAtEpochMs,
-                    updatedAtEpochMs = book.updatedAtEpochMs
+            }
+
+    override fun observeWordChoices(bookId: String): Flow<List<WordChoice>> =
+        wordbookDao.observeWordChoices(bookId).map { rows ->
+            rows.map { row ->
+                WordChoice(
+                    row.wordId, row.word, row.chineseDefinition, row.isSelected, row.isLearned,
+                    row.isMastered, row.isSuspended, row.isMistake, row.dueAt
                 )
             }
         }
+
+    override suspend fun selectNewWords(bookId: String, wordIds: Set<String>) {
+        database.withTransaction {
+            val selected = wordbookDao.getWordIdsInBook(bookId)
+                .filter { it in wordIds }
+                .map(::SelectedWordEntity)
+            wordbookDao.addSelections(selected)
+        }
+    }
+
+    override suspend fun deselectNewWord(wordId: String) {
+        database.withTransaction {
+            if (memoryDao.getMemoryState(wordId) == null) wordbookDao.removeSelection(wordId)
+        }
+    }
 
     override fun observeFavorites(): Flow<List<WordMemorySnapshot>> =
         combine(
@@ -174,11 +192,14 @@ class WordbookRepositoryImpl @Inject constructor(
         val now = System.currentTimeMillis()
 
         database.withTransaction {
+            if (wordbookDao.countWordbooks() > 0) return@withTransaction
             files.forEachIndexed { bookIdx, fileName ->
                 val raw = context.assets.open("seed_wordbooks/$fileName").bufferedReader().use { it.readText() }
                 val envelope = EntityMappers.json.decodeFromString<SeedWordbookEnvelope>(raw)
-                val wordEntities = envelope.words.map { it.toEntity(nowMs = now, isCustom = false) }
-                wordDao.upsertWords(wordEntities)
+                val wordEntities = envelope.words.map { word ->
+                    wordDao.getWordBySpelling(word.word)
+                        ?: word.copy(id = newWordId(word.id)).toEntity(nowMs = now, isCustom = false).also { wordDao.upsertWord(it) }
+                }.distinctBy { it.id }
 
                 val bookId = envelope.id.ifBlank { "wb_seed_$bookIdx" }
                 wordbookDao.upsertWordbook(
@@ -257,13 +278,16 @@ class WordbookRepositoryImpl @Inject constructor(
 
     override suspend fun saveCustomWord(word: VocabularyWord, targetWordbookId: String?) {
         val now = System.currentTimeMillis()
-        val existing = wordDao.getWordBySpelling(word.word.trim())
-        val finalId = existing?.id ?: word.id.ifBlank {
-            "w_${word.word.trim().lowercase().replace(Regex("[^a-z0-9]+"), "_")}"
-        }
-        val entity = word.copy(id = finalId).toEntity(nowMs = now, isCustom = true)
-
         database.withTransaction {
+            val spelling = word.word.trim()
+            val existing = wordDao.getWordBySpelling(spelling)
+            val finalId = existing?.id ?: newWordId(word.id)
+            val entity = word.copy(
+                id = finalId,
+                word = spelling,
+                customNote = word.customNote.ifBlank { existing?.customNote.orEmpty() },
+                createdAtEpochMs = existing?.createdAtEpochMs ?: word.createdAtEpochMs
+            ).toEntity(nowMs = now, isCustom = true)
             wordDao.upsertWord(entity)
             if (!targetWordbookId.isNullOrBlank()) {
                 val count = wordbookDao.countWordsInBook(targetWordbookId)
@@ -284,11 +308,17 @@ class WordbookRepositoryImpl @Inject constructor(
         }
     }
 
+    private suspend fun newWordId(preferred: String): String =
+        if (preferred.isNotBlank() && wordDao.getWordById(preferred) == null) preferred
+        else "w_${UUID.randomUUID()}"
+
     override suspend fun updateWordCustomNote(wordId: String, customNote: String) {
         val now = System.currentTimeMillis()
-        wordDao.updateCustomNote(wordId, customNote, now)
-        val updated = wordDao.getWordById(wordId) ?: return
-        recordSyncEvent("WORD", wordId, "UPSERT", EntityMappers.json.encodeToString(updated.toDomain()), now)
+        database.withTransaction {
+            wordDao.updateCustomNote(wordId, customNote, now)
+            val updated = wordDao.getWordById(wordId) ?: return@withTransaction
+            recordSyncEvent("WORD", wordId, "UPSERT", EntityMappers.json.encodeToString(updated.toDomain()), now)
+        }
     }
 
     override suspend fun createCustomWordbook(
@@ -374,7 +404,7 @@ class WordbookRepositoryImpl @Inject constructor(
             preview.validWords.forEach { incoming ->
                 val existing = wordDao.getWordBySpelling(incoming.word)
                 if (existing == null) {
-                    val entity = incoming.toEntity(nowMs = now, isCustom = true)
+                    val entity = incoming.copy(id = newWordId(incoming.id)).toEntity(nowMs = now, isCustom = true)
                     wordDao.upsertWord(entity)
                     resolvedWordIds.add(entity.id)
                 } else {

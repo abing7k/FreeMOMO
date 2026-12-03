@@ -13,6 +13,7 @@ import com.freemomo.domain.model.VocabularyWord
 import com.freemomo.domain.model.WordbookCategory
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -100,6 +101,16 @@ class StudyAndStatisticsIntegrationTest {
         }
 
         val now = Instant.parse("2026-12-02T10:00:00Z")
+        val before = wordbookRepo.observeWordbooks().first().first { it.id == bookId }
+        assertEquals(120, before.unselectedWords)
+        assertEquals(0, before.selectedWords)
+        assertTrue(studyAndStatsRepo.buildStudySessionQueue(now = now).isEmpty())
+        wordbookRepo.selectNewWords(bookId, (1..120).mapTo(mutableSetOf()) { "w_sprint_$it" })
+        val chosen = wordbookRepo.observeWordbooks().first().first { it.id == bookId }
+        assertEquals(120, chosen.pendingSelectedWords)
+        assertEquals(0, chosen.unselectedWords)
+        assertEquals(1, chosen.estimatedDaysToFinish(500))
+
         val queue = studyAndStatsRepo.buildStudySessionQueue(
             includeNewWords = true,
             includeDueReviews = true,
@@ -129,6 +140,10 @@ class StudyAndStatisticsIntegrationTest {
 
         settingsRepo.updateSettings { it.copy(activeWordbookId = bookId, dailyNewWordsGoal = 30) }
         val day1 = Instant.parse("2026-12-02T09:00:00Z")
+        wordbookRepo.selectNewWords(bookId, setOf("w_alpha", "w_beta", "w_gamma"))
+        wordbookRepo.deselectNewWord("w_gamma")
+        assertEquals(listOf("w_gamma"), wordbookRepo.observeWordChoices(bookId).first().filterNot { it.isSelected }.map { it.wordId })
+        wordbookRepo.selectNewWords(bookId, setOf("w_gamma"))
         val queue = studyAndStatsRepo.buildStudySessionQueue(now = day1)
         assertEquals(3, queue.size)
 
@@ -156,6 +171,11 @@ class StudyAndStatisticsIntegrationTest {
         assertNotNull(betaRequeue1)
         assertEquals(1, betaRequeue1!!.intraSessionAttempts)
         assertEquals(1, db.collectionDao().countActiveMistakes())
+        wordbookRepo.deselectNewWord("w_beta")
+        val progress = wordbookRepo.observeWordbooks().first().first { it.id == bookId }
+        assertEquals(3, progress.selectedWords)
+        assertEquals(1, progress.pendingSelectedWords)
+        assertTrue(progress.unfamiliarWords >= 1)
 
         // Intra-session reinforcement: user now recalls 'beta' (KNOWN) -> completes session without duplicating cross-day ReviewRecord
         val betaRequeue2 = studyAndStatsRepo.submitCardFeedback(

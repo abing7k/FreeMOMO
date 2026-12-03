@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.room.withTransaction
 import com.freemomo.core.io.HashAndEncodingUtils
 import com.freemomo.data.mapper.EntityMappers
-import com.freemomo.data.mapper.EntityMappers.toDomain
 import com.freemomo.data.mapper.EntityMappers.toEntity
 import com.freemomo.database.FreeMomoDatabase
 import com.freemomo.database.dao.CollectionDao
@@ -20,6 +19,7 @@ import com.freemomo.database.entity.LearningRecordEntity
 import com.freemomo.database.entity.MemoryStateEntity
 import com.freemomo.database.entity.MistakeWordEntity
 import com.freemomo.database.entity.ReviewRecordEntity
+import com.freemomo.database.entity.SelectedWordEntity
 import com.freemomo.database.entity.WordEntity
 import com.freemomo.database.entity.WordbookEntity
 import com.freemomo.database.entity.WordbookWordCrossRef
@@ -36,12 +36,18 @@ import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
@@ -59,7 +65,8 @@ internal data class FullDatabaseSnapshot(
     val reviewRecords: List<ReviewRecordDto>,
     val favorites: List<FavoriteDto>,
     val mistakes: List<MistakeDto>,
-    val dailyStatistics: List<DailyStatDto>
+    val dailyStatistics: List<DailyStatDto>,
+    val selectedWordIds: List<String> = emptyList()
 )
 
 @Serializable
@@ -240,79 +247,59 @@ class BackupRepositoryImpl @Inject constructor(
             }
         }
 
-    override suspend fun createFullBackupZip(destinationFile: File, note: String): BackupManifest {
+    private val backupLock = Mutex()
+
+    override suspend fun createFullBackupZip(destinationFile: File, note: String): BackupManifest =
+        withContext(Dispatchers.IO) { backupLock.withLock { writeBackupZip(destinationFile, note) } }
+
+    private suspend fun writeBackupZip(destinationFile: File, note: String): BackupManifest {
         destinationFile.parentFile?.mkdirs()
         val now = System.currentTimeMillis()
-        val settings = settingsRepository.getSettings()
         val deviceId = settingsRepository.getDeviceId()
-
-        // Flush WAL to ensure on-disk SQLite file is 100% up-to-date
-        runCatching { database.checkpointWal() }
-
-        val words = wordDao.getAllWords()
-        val wordbooks = wordbookDao.getAllWordbooks()
-        val allRefs = mutableListOf<CrossRefDto>()
-        wordbooks.forEach { wb ->
-            val wInBook = wordbookDao.getWordsForBook(wb.id)
-            wInBook.forEachIndexed { idx, w ->
-                allRefs.add(CrossRefDto(wb.id, w.id, "默认章节", idx.toDouble(), wb.updatedAtEpochMs))
-            }
+        val (snapshot, settings) = database.withTransaction {
+            FullDatabaseSnapshot(
+                words = wordDao.getAllWords().map { it.toDto() },
+                wordbooks = wordbookDao.getAllWordbooks().map { it.toDto() },
+                crossRefs = wordbookDao.getAllCrossRefs().map {
+                    CrossRefDto(it.wordbookId, it.wordId, it.chapterName, it.sortOrder, it.addedAtEpochMs)
+                },
+                memoryStates = memoryDao.getAllMemoryStates().map { it.toDto() },
+                learningRecords = studyRecordDao.getAllLearningRecords().map { it.toDto() },
+                reviewRecords = studyRecordDao.getAllReviewRecords().map { it.toDto() },
+                favorites = collectionDao.getAllFavorites().map { it.toDto() },
+                mistakes = collectionDao.getAllMistakes().map { it.toDto() },
+                dailyStatistics = studyRecordDao.getAllDailyStatistics().map { it.toDto() },
+                selectedWordIds = wordbookDao.getSelections().map { it.wordId }
+            ) to settingsRepository.getSettings()
         }
-        val states = memoryDao.getAllMemoryStates()
-        val learningRecords = studyRecordDao.getAllLearningRecords()
-        val reviewRecords = studyRecordDao.getAllReviewRecords()
-        val favorites = collectionDao.getAllFavorites()
-        val mistakes = collectionDao.getAllMistakes()
-        val dailyStats = studyRecordDao.getAllDailyStatistics()
-
-        val snapshot = FullDatabaseSnapshot(
-            words = words.map { it.toDto() },
-            wordbooks = wordbooks.map { it.toDto() },
-            crossRefs = allRefs,
-            memoryStates = states.map { it.toDto() },
-            learningRecords = learningRecords.map { it.toDto() },
-            reviewRecords = reviewRecords.map { it.toDto() },
-            favorites = favorites.map { it.toDto() },
-            mistakes = mistakes.map { it.toDto() },
-            dailyStatistics = dailyStats.map { it.toDto() }
-        )
 
         val manifest = BackupManifest(
-            backupFormatVersion = 1,
+            backupFormatVersion = 2,
             appName = "FreeMOMO",
-            appVersion = "1.0.0",
-            databaseSchemaVersion = 2,
+            appVersion = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty(),
+            databaseSchemaVersion = 3,
             createdAtEpochMs = now,
             deviceId = deviceId,
-            wordCount = words.size,
-            wordbookCount = wordbooks.size,
-            memoryStateCount = states.size,
-            learningRecordCount = learningRecords.size,
-            reviewRecordCount = reviewRecords.size,
-            favoriteCount = favorites.size,
-            mistakeCount = mistakes.count { !it.isResolved },
+            wordCount = snapshot.words.size,
+            wordbookCount = snapshot.wordbooks.size,
+            memoryStateCount = snapshot.memoryStates.size,
+            learningRecordCount = snapshot.learningRecords.size,
+            reviewRecordCount = snapshot.reviewRecords.size,
+            favoriteCount = snapshot.favorites.size,
+            mistakeCount = snapshot.mistakes.count { !it.isResolved },
             note = note
         )
 
         val manifestBytes = EntityMappers.prettyJson.encodeToString(manifest).toByteArray(Charsets.UTF_8)
         val snapshotBytes = EntityMappers.json.encodeToString(snapshot).toByteArray(Charsets.UTF_8)
         val customBooksBytes = EntityMappers.prettyJson.encodeToString(
-            wordbooks.filter { !it.isBuiltIn }.map { it.toDto() }
+            snapshot.wordbooks.filter { !it.isBuiltIn }
         ).toByteArray(Charsets.UTF_8)
         val settingsBytes = EntityMappers.prettyJson.encodeToString(settings).toByteArray(Charsets.UTF_8)
         val mediaReadmeBytes = "FreeMOMO local media container\n".toByteArray(Charsets.UTF_8)
 
-        val dbFile = context.getDatabasePath(FreeMomoDatabase.DATABASE_NAME)
-        val sqliteBytes = if (dbFile.exists() && dbFile.length() > 0L) {
-            dbFile.readBytes()
-        } else {
-            // In-memory test DB fallback header marker + snapshot digest
-            "SQLite_InMemory_Snapshot:${HashAndEncodingUtils.sha256Hex(snapshotBytes)}".toByteArray(Charsets.UTF_8)
-        }
-
         val payloadMap = linkedMapOf(
             ENTRY_MANIFEST to manifestBytes,
-            ENTRY_SQLITE to sqliteBytes,
             ENTRY_SNAPSHOT_JSON to snapshotBytes,
             ENTRY_CUSTOM_BOOKS to customBooksBytes,
             ENTRY_MEDIA_README to mediaReadmeBytes,
@@ -326,19 +313,23 @@ class BackupRepositoryImpl @Inject constructor(
             BackupChecksumManifest(algorithm = "SHA-256", files = digests)
         ).toByteArray(Charsets.UTF_8)
 
-        val tmpZip = File(destinationFile.parentFile, "${destinationFile.name}.tmp")
-        ZipOutputStream(FileOutputStream(tmpZip).buffered()).use { zos ->
-            payloadMap.forEach { (entryName, bytes) ->
-                zos.putNextEntry(ZipEntry(entryName))
-                zos.write(bytes)
-                zos.closeEntry()
+        val tmpZip = Files.createTempFile(destinationFile.absoluteFile.parentFile!!.toPath(), ".freemomo-", ".tmp")
+        try {
+            FileOutputStream(tmpZip.toFile()).use { stream ->
+                ZipOutputStream(stream).use { zip ->
+                    (payloadMap + (ENTRY_CHECKSUM to checksumBytes)).forEach { (name, bytes) ->
+                        zip.putNextEntry(ZipEntry(name))
+                        zip.write(bytes)
+                        zip.closeEntry()
+                    }
+                    zip.finish()
+                    stream.fd.sync()
+                }
             }
-            zos.putNextEntry(ZipEntry(ENTRY_CHECKSUM))
-            zos.write(checksumBytes)
-            zos.closeEntry()
+            Files.move(tmpZip, destinationFile.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        } finally {
+            Files.deleteIfExists(tmpZip)
         }
-        if (destinationFile.exists()) destinationFile.delete()
-        check(tmpZip.renameTo(destinationFile)) { "无法写入最终备份文件: ${destinationFile.absolutePath}" }
 
         val zipSha = HashAndEncodingUtils.sha256Hex(destinationFile)
         systemMetaDao.insertBackupMetadata(
@@ -360,108 +351,91 @@ class BackupRepositoryImpl @Inject constructor(
         return manifest
     }
 
-    override suspend fun inspectBackupZip(backupZipFile: File): RestorePreviewInfo {
+    override suspend fun inspectBackupZip(backupZipFile: File): RestorePreviewInfo =
+        withContext(Dispatchers.IO) { readVerifiedBackup(backupZipFile).first }
+
+    private fun readVerifiedBackup(backupZipFile: File): Pair<RestorePreviewInfo, Pair<FullDatabaseSnapshot, UserLearningSettings>> {
         require(backupZipFile.exists() && backupZipFile.isFile) { "备份文件不存在: ${backupZipFile.name}" }
         ZipFile(backupZipFile).use { zf ->
-            val manifestEntry = zf.getEntry(ENTRY_MANIFEST)
-                ?: throw IllegalArgumentException("备份包缺少 $ENTRY_MANIFEST")
-            val checksumEntry = zf.getEntry(ENTRY_CHECKSUM)
-                ?: throw IllegalArgumentException("备份包缺少 $ENTRY_CHECKSUM")
-
-            val manifestText = zf.getInputStream(manifestEntry).bufferedReader().use { it.readText() }
-            val manifest = EntityMappers.json.decodeFromString<BackupManifest>(manifestText)
-            require(manifest.backupFormatVersion <= 1) {
-                "备份版本过新 (v${manifest.backupFormatVersion})，请升级客户端"
+            fun readEntry(name: String, limit: Long): ByteArray {
+                val entry = zf.getEntry(name) ?: throw IllegalArgumentException("备份包缺少 $name")
+                return zf.getInputStream(entry).use { HashAndEncodingUtils.readAllBytesBounded(it, limit) }
             }
 
-            val checksumText = zf.getInputStream(checksumEntry).bufferedReader().use { it.readText() }
+            val checksumText = readEntry(ENTRY_CHECKSUM, 64 * 1024L).decodeToString()
             val checksum = EntityMappers.json.decodeFromString<BackupChecksumManifest>(checksumText)
-
+            require(checksum.algorithm == "SHA-256") { "无法识别备份校验算法" }
+            val required = setOf(ENTRY_MANIFEST, ENTRY_SNAPSHOT_JSON, ENTRY_SETTINGS)
+            require(checksum.files.keys.containsAll(required)) { "校验清单缺少必需数据" }
+            val payload = mutableMapOf<String, ByteArray>()
+            var totalSize = 0L
             checksum.files.forEach { (entryPath, expected) ->
-                val ze = zf.getEntry(entryPath)
-                    ?: throw SecurityException("备份校验失败：缺失文件 $entryPath")
-                val actualBytes = zf.getInputStream(ze).use { HashAndEncodingUtils.readAllBytesBounded(it, 256L * 1024 * 1024) }
-                if (actualBytes.size.toLong() != expected.sizeBytes) {
-                    throw SecurityException("备份校验失败：$entryPath 字节长度不匹配")
+                val limit = if (entryPath == ENTRY_SNAPSHOT_JSON || entryPath == ENTRY_SQLITE) 192L * 1024 * 1024 else 32L * 1024 * 1024
+                require(expected.sizeBytes in 0..limit) { "备份条目大小超限" }
+                totalSize += expected.sizeBytes
+                require(totalSize <= 256L * 1024 * 1024) { "备份解压后大小超限" }
+                val bytes = readEntry(entryPath, expected.sizeBytes + 1)
+                if (bytes.size.toLong() != expected.sizeBytes ||
+                    !HashAndEncodingUtils.sha256Hex(bytes).equals(expected.sha256, ignoreCase = true)) {
+                    throw SecurityException("备份校验失败：$entryPath 摘要不匹配")
                 }
-                val actualSha = HashAndEncodingUtils.sha256Hex(actualBytes)
-                if (!actualSha.equals(expected.sha256, ignoreCase = true)) {
-                    throw SecurityException("备份校验失败：$entryPath SHA-256 摘要不匹配，文件已损坏或被篡改")
-                }
+                if (entryPath in required) payload[entryPath] = bytes
             }
-
-            val warnings = mutableListOf<String>()
-            if (manifest.wordCount == 0) warnings.add("该备份包中不包含任何单词记录")
+            val manifest = EntityMappers.json.decodeFromString<BackupManifest>(payload.getValue(ENTRY_MANIFEST).decodeToString())
+            require(manifest.backupFormatVersion in 1..2 && manifest.databaseSchemaVersion in 1..3) {
+                "备份版本不受支持，请使用兼容的客户端"
+            }
+            val snapshot = EntityMappers.json.decodeFromString<FullDatabaseSnapshot>(payload.getValue(ENTRY_SNAPSHOT_JSON).decodeToString())
+            val settings = EntityMappers.json.decodeFromString<UserLearningSettings>(payload.getValue(ENTRY_SETTINGS).decodeToString())
+            require(
+                snapshot.words.size == manifest.wordCount && snapshot.wordbooks.size == manifest.wordbookCount &&
+                    snapshot.memoryStates.size == manifest.memoryStateCount && snapshot.learningRecords.size == manifest.learningRecordCount &&
+                    snapshot.reviewRecords.size == manifest.reviewRecordCount && snapshot.favorites.size == manifest.favoriteCount
+            ) { "备份数据数量与清单不一致" }
+            val warnings = buildList {
+                if (manifest.wordCount == 0) add("该备份包中不包含任何单词记录")
+                if (manifest.backupFormatVersion == 1) add("旧版备份没有独立的待新学选词记录")
+            }
 
             return RestorePreviewInfo(
                 manifest = manifest,
                 checksumVerified = true,
                 archiveSizeBytes = backupZipFile.length(),
                 warnings = warnings
-            )
+            ) to (snapshot to settings)
         }
     }
 
-    override suspend fun restoreFromBackupZip(backupZipFile: File): BackupManifest {
-        // Step 1: Strictly verify integrity & SHA-256 checksums BEFORE touching live data
-        val preview = inspectBackupZip(backupZipFile)
-
-        val (incomingSnapshot, incomingSettings) = ZipFile(backupZipFile).use { zf ->
-            val snapEntry = zf.getEntry(ENTRY_SNAPSHOT_JSON)
-                ?: throw IllegalArgumentException("备份包缺少结构化数据快照")
-            val setEntry = zf.getEntry(ENTRY_SETTINGS)
-                ?: throw IllegalArgumentException("备份包缺少设置快照")
-
-            val snapJson = zf.getInputStream(snapEntry).bufferedReader().use { it.readText() }
-            val setJson = zf.getInputStream(setEntry).bufferedReader().use { it.readText() }
-            EntityMappers.json.decodeFromString<FullDatabaseSnapshot>(snapJson) to
-                EntityMappers.json.decodeFromString<UserLearningSettings>(setJson)
-        }
-
-        // Step 2: Capture pre-restore rollback state in case post-restore validation fails
-        val previousSettings = settingsRepository.getSettings()
-
-        try {
-            // Step 3: Atomic transactional replacement across all tables
-            database.withTransaction {
-                val sqlDb = database.openHelper.writableDatabase
-                listOf(
-                    "wordbook_words",
-                    "wordbooks",
-                    "memory_states",
-                    "learning_records",
-                    "review_records",
-                    "favorite_words",
-                    "mistake_words",
-                    "daily_statistics",
-                    "words"
-                ).forEach { table ->
-                    sqlDb.execSQL("DELETE FROM `$table`")
+    override suspend fun restoreFromBackupZip(backupZipFile: File): BackupManifest =
+        withContext(Dispatchers.IO) {
+            backupLock.withLock {
+                val (preview, incoming) = readVerifiedBackup(backupZipFile)
+                val (snapshot, settings) = incoming
+                val recovery = File(context.filesDir, "backups/FreeMOMO_PreRestore_${UUID.randomUUID()}.zip")
+                database.withTransaction {
+                    writeBackupZip(recovery, "恢复前自动备份")
+                    val sql = database.openHelper.writableDatabase
+                    listOf(
+                        "wordbook_words", "wordbooks", "selected_words", "memory_states", "learning_records",
+                        "review_records", "favorite_words", "mistake_words", "daily_statistics", "words"
+                    ).forEach { sql.execSQL("DELETE FROM `$it`") }
+                    wordDao.upsertWords(snapshot.words.map { it.toEntity() })
+                    check(wordDao.countWords() == snapshot.words.size) { "备份包含重复词条" }
+                    wordbookDao.upsertWordbooks(snapshot.wordbooks.map { it.toEntity() })
+                    wordbookDao.upsertCrossRefs(snapshot.crossRefs.map { it.toEntity() })
+                    wordbookDao.addSelections(snapshot.selectedWordIds.map(::SelectedWordEntity))
+                    memoryDao.upsertMemoryStates(snapshot.memoryStates.map { it.toEntity() })
+                    studyRecordDao.insertLearningRecords(snapshot.learningRecords.map { it.toEntity() })
+                    studyRecordDao.insertReviewRecords(snapshot.reviewRecords.map { it.toEntity() })
+                    collectionDao.upsertFavorites(snapshot.favorites.map { it.toEntity() })
+                    collectionDao.upsertMistakes(snapshot.mistakes.map { it.toEntity() })
+                    snapshot.dailyStatistics.forEach { studyRecordDao.upsertDailyStatistics(it.toEntity()) }
+                    systemMetaDao.upsertUserSettings(settings.toEntity(System.currentTimeMillis()))
+                    check(database.verifyIntegrity()) { "数据库完整性检查未通过，恢复已回滚" }
                 }
-
-                wordDao.upsertWords(incomingSnapshot.words.map { it.toEntity() })
-                wordbookDao.upsertWordbooks(incomingSnapshot.wordbooks.map { it.toEntity() })
-                wordbookDao.upsertCrossRefs(incomingSnapshot.crossRefs.map { it.toEntity() })
-                memoryDao.upsertMemoryStates(incomingSnapshot.memoryStates.map { it.toEntity() })
-                studyRecordDao.insertLearningRecords(incomingSnapshot.learningRecords.map { it.toEntity() })
-                studyRecordDao.insertReviewRecords(incomingSnapshot.reviewRecords.map { it.toEntity() })
-                collectionDao.upsertFavorites(incomingSnapshot.favorites.map { it.toEntity() })
-                collectionDao.upsertMistakes(incomingSnapshot.mistakes.map { it.toEntity() })
-                incomingSnapshot.dailyStatistics.forEach { studyRecordDao.upsertDailyStatistics(it.toEntity()) }
-                systemMetaDao.upsertUserSettings(incomingSettings.toEntity(System.currentTimeMillis()))
-
-                check(database.verifyIntegrity()) { "恢复后数据库完整性检查未通过，已触发自动回滚" }
+                preview.manifest
             }
-
-            settingsRepository.updateSettings { incomingSettings }
-        } catch (t: Throwable) {
-            // Restore settings if transaction aborted
-            runCatching { settingsRepository.updateSettings { previousSettings } }
-            throw t
         }
-
-        return preview.manifest
-    }
 
     private fun WordEntity.toDto() = WordDto(
         id, word, phoneticUk, phoneticUs, partOfSpeech, chineseDefinition, englishDefinition,

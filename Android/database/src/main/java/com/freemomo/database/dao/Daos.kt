@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
 import androidx.room.Update
 import com.freemomo.database.entity.BackupMetadataEntity
 import com.freemomo.database.entity.DailyStatisticsEntity
@@ -13,6 +14,7 @@ import com.freemomo.database.entity.LearningRecordEntity
 import com.freemomo.database.entity.MemoryStateEntity
 import com.freemomo.database.entity.MistakeWordEntity
 import com.freemomo.database.entity.ReviewRecordEntity
+import com.freemomo.database.entity.SelectedWordEntity
 import com.freemomo.database.entity.SyncChangeLogEntity
 import com.freemomo.database.entity.UserSettingsEntity
 import com.freemomo.database.entity.WordEntity
@@ -22,10 +24,10 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface WordDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertWords(words: List<WordEntity>)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertWord(word: WordEntity)
 
     @Query("SELECT * FROM words WHERE id = :wordId LIMIT 1")
@@ -67,6 +69,29 @@ interface WordDao {
     suspend fun updateCustomNote(wordId: String, note: String, updatedAt: Long)
 }
 
+data class WordbookProgressRow(
+    @androidx.room.Embedded val book: WordbookEntity,
+    val total: Int,
+    val learned: Int,
+    val pending: Int,
+    val mastered: Int,
+    val unfamiliar: Int,
+    val suspended: Int,
+    val due: Int
+)
+
+data class WordChoiceRow(
+    val wordId: String,
+    val word: String,
+    val chineseDefinition: String,
+    val isSelected: Boolean,
+    val isLearned: Boolean,
+    val isMastered: Boolean,
+    val isSuspended: Boolean,
+    val isMistake: Boolean,
+    val dueAt: Long?
+)
+
 @Dao
 interface WordbookDao {
     @Query("SELECT * FROM wordbooks ORDER BY sortOrder ASC, createdAtEpochMs ASC")
@@ -77,6 +102,59 @@ interface WordbookDao {
 
     @Query("SELECT * FROM wordbooks WHERE id = :id LIMIT 1")
     suspend fun getWordbookById(id: String): WordbookEntity?
+
+    @Query("""
+        SELECT b.*, COUNT(w.id) AS total,
+            COUNT(m.wordId) AS learned,
+            COUNT(CASE WHEN m.wordId IS NULL THEN s.wordId END) AS pending,
+            COUNT(CASE WHEN m.isMastered = 1 THEN 1 END) AS mastered,
+            COUNT(CASE WHEN m.isMastered = 0 AND m.isSuspended = 0
+                        AND (m.halfLifeDays < 5.0 OR m.lastRating IN ('VAGUE', 'FORGOT')) THEN 1 END) AS unfamiliar,
+            COUNT(CASE WHEN m.isMastered = 0 AND m.isSuspended = 1 THEN 1 END) AS suspended,
+            COUNT(CASE WHEN m.isMastered = 0 AND m.isSuspended = 0
+                        AND m.nextReviewAtEpochMs <= :dueBefore THEN 1 END) AS due
+        FROM wordbooks b
+        LEFT JOIN wordbook_words bw ON bw.wordbookId = b.id
+        LEFT JOIN words w ON w.id = bw.wordId
+        LEFT JOIN memory_states m ON m.wordId = w.id
+        LEFT JOIN selected_words s ON s.wordId = w.id
+        GROUP BY b.id ORDER BY b.sortOrder, b.createdAtEpochMs
+    """)
+    fun observeProgress(dueBefore: Long): Flow<List<WordbookProgressRow>>
+
+    @Query("""
+        SELECT w.id AS wordId, w.word, w.chineseDefinition,
+            (m.wordId IS NOT NULL OR s.wordId IS NOT NULL) AS isSelected,
+            (m.wordId IS NOT NULL) AS isLearned,
+            COALESCE(m.isMastered, 0) AS isMastered,
+            COALESCE(m.isSuspended, 0) AS isSuspended,
+            (mistake.wordId IS NOT NULL) AS isMistake, m.nextReviewAtEpochMs AS dueAt
+        FROM wordbook_words bw
+        JOIN words w ON w.id = bw.wordId
+        LEFT JOIN memory_states m ON m.wordId = w.id
+        LEFT JOIN selected_words s ON s.wordId = w.id
+        LEFT JOIN mistake_words mistake ON mistake.wordId = w.id AND mistake.isResolved = 0
+        WHERE bw.wordbookId = :bookId ORDER BY bw.sortOrder, w.word
+    """)
+    fun observeWordChoices(bookId: String): Flow<List<WordChoiceRow>>
+
+    @Query("SELECT * FROM selected_words")
+    suspend fun getSelections(): List<SelectedWordEntity>
+
+    @Query("SELECT wordId FROM wordbook_words WHERE wordbookId = :bookId")
+    suspend fun getWordIdsInBook(bookId: String): List<String>
+
+    @Query("SELECT COUNT(*) FROM (SELECT wordId FROM selected_words UNION SELECT wordId FROM memory_states)")
+    fun observePlannedWordCount(): Flow<Int>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun addSelections(words: List<SelectedWordEntity>)
+
+    @Query("DELETE FROM selected_words WHERE wordId = :wordId")
+    suspend fun removeSelection(wordId: String)
+
+    @Query("SELECT * FROM wordbook_words")
+    suspend fun getAllCrossRefs(): List<WordbookWordCrossRef>
 
     @Query("SELECT COUNT(*) FROM wordbooks")
     suspend fun countWordbooks(): Int
@@ -110,6 +188,7 @@ interface WordbookDao {
         """
         SELECT w.* FROM words w
         INNER JOIN wordbook_words bw ON w.id = bw.wordId
+        JOIN selected_words s ON s.wordId = w.id
         LEFT JOIN memory_states ms ON w.id = ms.wordId
         WHERE bw.wordbookId = :wordbookId
           AND ms.wordId IS NULL

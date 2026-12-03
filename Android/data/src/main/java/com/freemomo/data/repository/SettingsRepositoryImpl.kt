@@ -1,6 +1,7 @@
 package com.freemomo.data.repository
 
 import android.content.Context
+import androidx.room.withTransaction
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
@@ -9,6 +10,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.freemomo.data.mapper.EntityMappers
 import com.freemomo.data.mapper.EntityMappers.toDomain
 import com.freemomo.data.mapper.EntityMappers.toEntity
+import com.freemomo.database.FreeMomoDatabase
 import com.freemomo.database.dao.SystemMetaDao
 import com.freemomo.database.entity.SyncChangeLogEntity
 import com.freemomo.domain.model.UserLearningSettings
@@ -29,7 +31,8 @@ private val Context.userPrefsDataStore: DataStore<Preferences> by preferencesDat
 @Singleton
 class SettingsRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val systemMetaDao: SystemMetaDao
+    private val systemMetaDao: SystemMetaDao,
+    private val database: FreeMomoDatabase
 ) : SettingsRepository {
 
     companion object {
@@ -49,51 +52,48 @@ class SettingsRepositoryImpl @Inject constructor(
             }
         }
 
-    override suspend fun getSettings(): UserLearningSettings {
-        val dbRow = systemMetaDao.getUserSettings()
-        if (dbRow != null) return dbRow.toDomain()
-
-        val prefs = context.userPrefsDataStore.data.first()
-        val decoded = prefs[KEY_SETTINGS_JSON]?.let { raw ->
-            runCatching { EntityMappers.json.decodeFromString<UserLearningSettings>(raw) }.getOrNull()
-        } ?: UserLearningSettings()
-        val now = System.currentTimeMillis()
-        systemMetaDao.upsertUserSettings(decoded.toEntity(now))
-        return decoded
-    }
-
-    override suspend fun updateSettings(transform: (UserLearningSettings) -> UserLearningSettings) {
-        val current = getSettings()
-        val now = System.currentTimeMillis()
-        val next = transform(current).copy(updatedAtEpochMs = now)
-
-        systemMetaDao.upsertUserSettings(next.toEntity(now))
-        context.userPrefsDataStore.edit { prefs ->
-            prefs[KEY_SETTINGS_JSON] = EntityMappers.json.encodeToString(next)
+    override suspend fun getSettings(): UserLearningSettings =
+        systemMetaDao.getUserSettings()?.toDomain() ?: database.withTransaction {
+            systemMetaDao.getUserSettings()?.toDomain() ?: run {
+                val prefs = context.userPrefsDataStore.data.first()
+                val decoded = prefs[KEY_SETTINGS_JSON]?.let { raw ->
+                    runCatching { EntityMappers.json.decodeFromString<UserLearningSettings>(raw) }.getOrNull()
+                } ?: UserLearningSettings()
+                systemMetaDao.upsertUserSettings(decoded.toEntity(System.currentTimeMillis()))
+                decoded
+            }
         }
 
-        val clock = systemMetaDao.getMaxLogicalClock() + 1L
-        systemMetaDao.insertSyncChangeLog(
-            SyncChangeLogEntity(
-                eventId = UUID.randomUUID().toString(),
-                logicalClock = clock,
-                entityType = "USER_SETTINGS",
-                entityId = "singleton_1",
-                operation = "UPSERT",
-                payloadJson = EntityMappers.json.encodeToString(next),
-                deviceId = getDeviceId(),
-                synced = false,
-                createdAtEpochMs = now
+    override suspend fun updateSettings(transform: (UserLearningSettings) -> UserLearningSettings) {
+        val deviceId = getDeviceId()
+        database.withTransaction {
+            val current = getSettings()
+            val now = System.currentTimeMillis()
+            val next = transform(current).copy(updatedAtEpochMs = now)
+            systemMetaDao.upsertUserSettings(next.toEntity(now))
+            systemMetaDao.insertSyncChangeLog(
+                SyncChangeLogEntity(
+                    eventId = UUID.randomUUID().toString(),
+                    logicalClock = systemMetaDao.getMaxLogicalClock() + 1L,
+                    entityType = "USER_SETTINGS",
+                    entityId = "singleton_1",
+                    operation = "UPSERT",
+                    payloadJson = EntityMappers.json.encodeToString(next),
+                    deviceId = deviceId,
+                    synced = false,
+                    createdAtEpochMs = now
+                )
             )
-        )
+        }
     }
 
     override suspend fun getDeviceId(): String {
         val prefs = context.userPrefsDataStore.data.first()
-        val existing = prefs[KEY_DEVICE_ID]
-        if (!existing.isNullOrBlank()) return existing
-        val generated = "dev_" + UUID.randomUUID().toString().take(12)
-        context.userPrefsDataStore.edit { it[KEY_DEVICE_ID] = generated }
-        return generated
+        return prefs[KEY_DEVICE_ID]?.takeIf { it.isNotBlank() }
+            ?: context.userPrefsDataStore.edit { current ->
+                if (current[KEY_DEVICE_ID].isNullOrBlank()) {
+                    current[KEY_DEVICE_ID] = "dev_" + UUID.randomUUID().toString().take(12)
+                }
+            }[KEY_DEVICE_ID]!!
     }
 }

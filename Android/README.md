@@ -1,4 +1,4 @@
-# FreeMOMO Android v1.0.1
+# FreeMOMO Android v1.0.2
 
 这是可独立构建的 Android 工程。记忆算法位于 `algorithm/`，Android 应用与功能模块位于工程根目录下。
 
@@ -12,7 +12,7 @@
 ./gradlew assembleRelease
 ```
 
-APK 默认输出到 `app/build/outputs/apk/`。项目版本为 `1.0.1`，`versionCode` 为 `101`。
+APK 默认输出到 `app/build/outputs/apk/`。项目版本为 `1.0.2`，`versionCode` 为 `102`。
 
 ## Release 签名
 

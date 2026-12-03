@@ -90,8 +90,10 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
             wordbookRepository.observeWordbooks(),
             memoryDao.observeAllMemoryStates(),
             studyRecordDao.observeAllDailyStatistics(),
-            combine(collectionDao.observeFavorites(), collectionDao.observeActiveMistakes()) { f, m -> f.size to m.size }
-        ) { settings, books, states, allDaily, (favCount, mistakeCount) ->
+            combine(
+                collectionDao.observeFavorites(), collectionDao.observeActiveMistakes(), wordbookDao.observePlannedWordCount()
+            ) { favorites, mistakes, planned -> Triple(favorites.size, mistakes.size, planned) }
+        ) { settings, books, states, allDaily, (favCount, mistakeCount, plannedCount) ->
             val now = Instant.now()
             val todayDate = StudyDayCalculator.logicalDate(now, settings.dayRolloverHour)
             val todayKey = todayDate.toString()
@@ -107,7 +109,7 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
             val studiedNewToday = todayStats?.newWordsCount ?: 0
             val remainingNew = (settings.dailyNewWordsGoal - studiedNewToday)
                 .coerceAtLeast(0)
-                .coerceAtMost(activeBook?.unlearnedWords ?: 0)
+                .coerceAtMost(activeBook?.pendingSelectedWords ?: 0)
 
             val (currentStreak, maxStreak, totalCheckIn) = computeStreaks(allDaily, todayDate)
             val totalStudyMs = allDaily.sumOf { it.totalStudyDurationMs }
@@ -130,7 +132,7 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
                 currentStreakDays = currentStreak,
                 maxStreakDays = maxStreak,
                 totalCheckInDays = totalCheckIn,
-                totalPlannedWords = states.size,
+                totalPlannedWords = plannedCount,
                 totalCumulativeStudyMs = totalStudyMs,
                 avgDailyNewWords = (avgNew * 10.0).roundToInt() / 10.0,
                 avgDailyReviews = (avgRev * 10.0).roundToInt() / 10.0,
@@ -206,9 +208,7 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
             val alreadyLearnedNew = todayStats?.newWordsCount ?: 0
             val remainingGoal = (settings.dailyNewWordsGoal - alreadyLearnedNew).coerceAtLeast(0)
             if (remainingGoal > 0) {
-                val activeBookId = settings.activeWordbookId.ifBlank {
-                    wordbookDao.getAllWordbooks().firstOrNull()?.id.orEmpty()
-                }
+                val activeBookId = resolveActiveBookId(settings.activeWordbookId)
                 val unlearnedEntities = wordbookDao.getUnlearnedWordsForBook(activeBookId, remainingGoal)
                 unlearnedEntities.map { wordEntity ->
                     val algoState = memoryEngine.initialize(wordEntity.toDomain().toAlgorithmWord())
@@ -286,7 +286,7 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
                         LearningRecordEntity(
                             id = UUID.randomUUID().toString(),
                             wordId = wordId,
-                            wordbookId = settings.activeWordbookId,
+                            wordbookId = resolveActiveBookId(settings.activeWordbookId),
                             studyDay = studyDay,
                             studyMode = settings.studyMode.name,
                             initialRating = rating.name,
@@ -512,6 +512,10 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
             )
         }
     }
+
+    private suspend fun resolveActiveBookId(preferredId: String): String =
+        wordbookDao.getWordbookById(preferredId)?.id
+            ?: wordbookDao.getAllWordbooks().firstOrNull()?.id.orEmpty()
 
     override suspend fun getReviewHistoryForWord(wordId: String): List<WordReviewLogItem> =
         studyRecordDao.getReviewsForWord(wordId).map { rec ->

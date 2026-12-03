@@ -67,17 +67,34 @@ data class WordbookSummary(
     val unfamiliarWords: Int = 0,
     val dueReviewWords: Int = 0,
     val createdAtEpochMs: Long = 0L,
-    val updatedAtEpochMs: Long = 0L
+    val updatedAtEpochMs: Long = 0L,
+    val pendingSelectedWords: Int = 0,
+    val suspendedWords: Int = 0
 ) {
     val unlearnedWords: Int
         get() = (totalWords - learnedWords).coerceAtLeast(0)
 
+    val selectedWords: Int get() = learnedWords + pendingSelectedWords
+    val unselectedWords: Int get() = (totalWords - selectedWords).coerceAtLeast(0)
+    val generalWords: Int get() = (learnedWords - masteredWords - unfamiliarWords - suspendedWords).coerceAtLeast(0)
+
     fun estimatedDaysToFinish(dailyNewWordsGoal: Int): Int {
-        if (unlearnedWords <= 0) return 0
-        val safeDaily = dailyNewWordsGoal.coerceAtLeast(1)
-        return ((unlearnedWords + safeDaily - 1) / safeDaily)
+        if (unlearnedWords == 0) return 0
+        return 1 + (unlearnedWords - 1) / dailyNewWordsGoal.coerceAtLeast(1)
     }
 }
+
+data class WordChoice(
+    val wordId: String,
+    val word: String,
+    val definition: String,
+    val isSelected: Boolean,
+    val isLearned: Boolean,
+    val isMastered: Boolean,
+    val isSuspended: Boolean,
+    val isMistake: Boolean,
+    val dueAt: Long?
+)
 
 @Serializable
 enum class StudyMode(val label: String) {

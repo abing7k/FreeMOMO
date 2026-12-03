@@ -19,6 +19,7 @@ import com.freemomo.database.entity.LearningRecordEntity
 import com.freemomo.database.entity.MemoryStateEntity
 import com.freemomo.database.entity.MistakeWordEntity
 import com.freemomo.database.entity.ReviewRecordEntity
+import com.freemomo.database.entity.SelectedWordEntity
 import com.freemomo.database.entity.SyncChangeLogEntity
 import com.freemomo.database.entity.UserSettingsEntity
 import com.freemomo.database.entity.WordEntity
@@ -38,9 +39,10 @@ import com.freemomo.database.entity.WordbookWordCrossRef
         DailyStatisticsEntity::class,
         UserSettingsEntity::class,
         BackupMetadataEntity::class,
-        SyncChangeLogEntity::class
+        SyncChangeLogEntity::class,
+        SelectedWordEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class FreeMomoDatabase : RoomDatabase() {
@@ -101,9 +103,15 @@ abstract class FreeMomoDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS selected_words (wordId TEXT NOT NULL PRIMARY KEY)")
+            }
+        }
+
         fun build(context: Context): FreeMomoDatabase =
             Room.databaseBuilder(context, FreeMomoDatabase::class.java, DATABASE_NAME)
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                 .build()
     }

@@ -199,7 +199,7 @@ class FreeMomoDatabaseTest {
     }
 
     @Test
-    fun migration1To2_preservesLegacyDataAndAddsSyncChangeLogsTable() = runTest {
+    fun migration1To3_preservesLegacyDataAndAddsSelections() = runTest {
         val dbFile = File(context.cacheDir, "migration_v1_to_v2_test.db")
         if (dbFile.exists()) dbFile.delete()
 
@@ -442,12 +442,13 @@ class FreeMomoDatabaseTest {
         }
 
         val migratedDb = Room.databaseBuilder(context, FreeMomoDatabase::class.java, dbFile.absolutePath)
-            .addMigrations(FreeMomoDatabase.MIGRATION_1_2)
+            .addMigrations(FreeMomoDatabase.MIGRATION_1_2, FreeMomoDatabase.MIGRATION_2_3)
             .allowMainThreadQueries()
             .build()
 
         try {
             assertTrue(migratedDb.verifyIntegrity())
+            assertTrue(migratedDb.wordbookDao().getSelections().isEmpty())
             val word = migratedDb.wordDao().getWordById("w_legacy")
             assertNotNull(word)
             assertEquals("legacy", word!!.word)

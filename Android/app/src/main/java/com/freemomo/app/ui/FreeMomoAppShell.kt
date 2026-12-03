@@ -3,6 +3,10 @@ package com.freemomo.app.ui
 import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +25,8 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
@@ -136,10 +141,10 @@ fun FreeMomoAppShell() {
             Scaffold(
             bottomBar = {
                 if (showBottomBar) {
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        tonalElevation = 0.dp
-                    ) {
+                    Surface(color = MaterialTheme.colorScheme.surface) {
+                        Column {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            Row(Modifier.fillMaxWidth().navigationBarsPadding().height(56.dp)) {
                         NavigationBarItem(
                             selected = currentRoute == FreeMomoRoutes.TAB_STUDY,
                             onClick = {
@@ -150,12 +155,17 @@ fun FreeMomoAppShell() {
                                 }
                             },
                             icon = { Icon(Icons.Default.AccessTime, contentDescription = "复习") },
-                            label = { Text("复习") },
+                            label = { Text("复习", style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.testTag("nav_tab_study"),
                             colors = freeMomoNavigationItemColors()
                         )
 
-                        val unlearnedBadge = dashboard?.remainingNewWordsToday ?: 0
+                        val unlearnedBadge = dashboard?.let { overview ->
+                            overview.activeWordbook?.let { book ->
+                                (settings.dailyNewWordsGoal - overview.studiedNewToday - book.pendingSelectedWords)
+                                    .coerceIn(0, book.unselectedWords)
+                            }
+                        } ?: 0
                         NavigationBarItem(
                             selected = currentRoute == FreeMomoRoutes.TAB_WORDBOOKS,
                             onClick = {
@@ -181,7 +191,7 @@ fun FreeMomoAppShell() {
                                     Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = "选词")
                                 }
                             },
-                            label = { Text("选词") },
+                            label = { Text("选词", style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.testTag("nav_tab_wordbooks"),
                             colors = freeMomoNavigationItemColors()
                         )
@@ -196,7 +206,7 @@ fun FreeMomoAppShell() {
                                 }
                             },
                             icon = { Icon(Icons.AutoMirrored.Filled.ShowChart, contentDescription = "统计") },
-                            label = { Text("统计") },
+                            label = { Text("统计", style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.testTag("nav_tab_statistics"),
                             colors = freeMomoNavigationItemColors()
                         )
@@ -211,10 +221,12 @@ fun FreeMomoAppShell() {
                                 }
                             },
                             icon = { Icon(Icons.Default.PersonOutline, contentDescription = "我的") },
-                            label = { Text("我的") },
+                            label = { Text("我的", style = MaterialTheme.typography.labelSmall) },
                             modifier = Modifier.testTag("nav_tab_profile"),
                             colors = freeMomoNavigationItemColors()
                         )
+                            }
+                        }
                     }
                 }
             }
@@ -243,15 +255,14 @@ fun FreeMomoAppShell() {
                         dueReviewsCount = dashboard?.dueReviewsCount ?: 0,
                         remainingNewCount = dashboard?.remainingNewWordsToday ?: 0,
                         onOpenWordDetail = { wid -> navController.navigate(FreeMomoRoutes.wordDetail(wid)) },
-                        onOpenFavorites = { navController.navigate(FreeMomoRoutes.FAVORITES) },
-                        onOpenMistakeBook = { navController.navigate(FreeMomoRoutes.MISTAKE_BOOK) },
-                        onOpenMasteredList = { navController.navigate(FreeMomoRoutes.MASTERED_WORDS) },
-                        onStartStudy = {
+                        studiedNewToday = dashboard?.studiedNewToday ?: 0,
+                        onStartReview = { navController.navigate(FreeMomoRoutes.REVIEW_QUEUE) },
+                        onStartNew = {
                             navController.navigate(FreeMomoRoutes.TAB_STUDY) {
                                 popUpTo(navController.graph.findStartDestination().id)
                                 launchSingleTop = true
                             }
-                            learningViewModel.startSession(includeNewWords = true, includeDueReviews = true)
+                            learningViewModel.startSession(includeNewWords = true, includeDueReviews = false)
                         }
                     )
                 }
@@ -353,7 +364,8 @@ fun FreeMomoAppShell() {
                 composable(FreeMomoRoutes.DATA_MANAGEMENT) {
                     DataManagementScreen(
                         viewModel = profileViewModel,
-                        onBack = { navController.popBackStack() }
+                        onBack = { navController.popBackStack() },
+                        onDataRestored = learningViewModel::exitSession
                     )
                 }
                 }

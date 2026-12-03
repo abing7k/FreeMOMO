@@ -40,12 +40,14 @@ fun MetricPillBadge(
     Box(
         modifier = modifier
             .background(containerColor, RoundedCornerShape(8.dp))
-            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .padding(horizontal = 4.dp, vertical = 5.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text = text,
             color = contentColor,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center
         )
     }
 }
