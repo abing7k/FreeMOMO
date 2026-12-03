@@ -9,10 +9,16 @@ import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import dagger.hilt.android.qualifiers.ApplicationContext
+import android.util.Log
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
-import java.security.MessageDigest
 import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -24,7 +30,8 @@ enum class PronunciationAccent(val locale: Locale) {
 
 @Singleton
 class PronunciationPlayer @Inject constructor(
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val kokoro: KokoroSpeechEngine
 ) {
     private data class Request(
         val text: String,
@@ -46,11 +53,15 @@ class PronunciationPlayer @Inject constructor(
     private var ready = false
     private var requestNumber = 0
     private var awaitingSpeech = false
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var synthesis: Job? = null
 
     private val _error = MutableStateFlow<String?>(null)
     val error = _error.asStateFlow()
     private val _playing = MutableStateFlow(false)
     val playing = _playing.asStateFlow()
+    private val _generating = MutableStateFlow(false)
+    val generating = _generating.asStateFlow()
 
     fun clearError() { _error.value = null }
 
@@ -67,7 +78,7 @@ class PronunciationPlayer @Inject constructor(
             clearError()
             val request = Request(text.trim(), accent, rate.coerceIn(0.5f, 2f), repeats.coerceIn(1, 3), localAudioUri)
             val played = !request.audio.isNullOrBlank() && playFile(request)
-            if (!played && !playBundled(request)) playTts(request, allowRetry = true)
+            if (!played) playKokoro(request)
         }
     }
 
@@ -78,6 +89,9 @@ class PronunciationPlayer @Inject constructor(
     }
 
     private fun stopCurrent() {
+        synthesis?.cancel()
+        synthesis = null
+        _generating.value = false
         pending = null
         requestNumber++
         awaitingSpeech = false
@@ -203,17 +217,28 @@ class PronunciationPlayer @Inject constructor(
         pending = null
     }
 
-    private fun playBundled(request: Request): Boolean {
-        val hex = MessageDigest.getInstance("SHA-256").digest(request.text.toByteArray(Charsets.UTF_8))
-            .joinToString("") { "%02x".format(it) }
-        val path = "pronunciation/${request.accent.name.lowercase()}/$hex.mp3"
-        return runCatching {
-            context.assets.openFd(path).use { asset ->
-                prepareMedia(request) { media ->
-                    media.setDataSource(asset.fileDescriptor, asset.startOffset, asset.length)
-                }
+    private fun playKokoro(request: Request) {
+        val current = requestNumber
+        _generating.value = true
+        synthesis = scope.launch {
+            val file = try {
+                kokoro.synthesize(request.text, request.accent)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w("FreeMomoAudio", "Kokoro synthesis failed", error)
+                null
+            } catch (error: LinkageError) {
+                Log.w("FreeMomoAudio", "Kokoro runtime could not load", error)
+                null
             }
-        }.getOrDefault(false)
+            if (current != requestNumber) return@launch
+            _generating.value = false
+            val prepared = file != null && prepareMedia(request, { playTts(request, allowRetry = true) }) { media ->
+                media.setDataSource(file.absolutePath)
+            }
+            if (!prepared) playTts(request, allowRetry = true)
+        }
     }
 
     private fun playFile(request: Request): Boolean {
@@ -232,12 +257,16 @@ class PronunciationPlayer @Inject constructor(
             }.getOrDefault(false)
             if (!allowed) return false
         }
-        return prepareMedia(request) { media ->
+        return prepareMedia(request, { playKokoro(request) }) { media ->
             if (file != null) media.setDataSource(file.canonicalPath) else media.setDataSource(context, uri)
         }
     }
 
-    private fun prepareMedia(request: Request, setSource: (MediaPlayer) -> Unit): Boolean {
+    private fun prepareMedia(
+        request: Request,
+        onFailure: () -> Unit,
+        setSource: (MediaPlayer) -> Unit
+    ): Boolean {
         val media = MediaPlayer()
         return runCatching {
             player = media
@@ -253,7 +282,7 @@ class PronunciationPlayer @Inject constructor(
                     }.onFailure {
                         player = null
                         media.release()
-                        playTts(request, allowRetry = true)
+                        onFailure()
                     }
                 }
             }
@@ -272,7 +301,7 @@ class PronunciationPlayer @Inject constructor(
                     player = null
                     _playing.value = false
                     media.release()
-                    playTts(request, allowRetry = true)
+                    onFailure()
                 }
                 true
             }

@@ -16,6 +16,9 @@ val releaseSigningProperties = Properties().apply {
     }
 }
 
+val kokoroBundle = rootProject.layout.projectDirectory.dir(".gradle/kokoro-bundle")
+val kokoroRuntime = files(kokoroBundle.file("sherpa-onnx-2.0.3.aar")).builtBy(":prepareKokoro")
+
 android {
     namespace = "com.freemomo.app"
     compileSdk = 35
@@ -24,8 +27,8 @@ android {
         applicationId = "org.freemomo.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 103
-        versionName = "1.0.3"
+        versionCode = 104
+        versionName = "1.0.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -62,6 +65,10 @@ android {
         buildConfig = true
     }
     packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            excludes += setOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so")
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
@@ -74,6 +81,7 @@ android {
 }
 
 dependencies {
+    implementation(kokoroRuntime)
     implementation(project(":algorithm"))
     implementation(project(":core"))
     implementation(project(":domain"))

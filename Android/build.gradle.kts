@@ -23,3 +23,12 @@ subprojects {
         }
     }
 }
+
+tasks.register<Exec>("prepareKokoro") {
+    description = "Download and verify the pinned offline speech model and Android runtime"
+    val script = layout.projectDirectory.file("tools/prepare_kokoro.py")
+    val bundle = layout.projectDirectory.dir(".gradle/kokoro-bundle")
+    inputs.file(script)
+    outputs.dir(bundle)
+    commandLine("python3", script.asFile.absolutePath)
+}

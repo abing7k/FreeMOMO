@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.freemomo.algorithm.model.ReviewPriority
 import com.freemomo.app.viewmodel.ProfileAndDataViewModel
+import com.freemomo.core.audio.KokoroSpeechEngine
 import com.freemomo.ui.components.ChoiceRow
 
 private fun orderLabel(priority: ReviewPriority): String = when (priority) {
@@ -119,11 +120,14 @@ internal fun PronunciationSettingsScreen(viewModel: ProfileAndDataViewModel, onB
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val error by viewModel.audioError.collectAsStateWithLifecycle()
     val playing by viewModel.audioPlaying.collectAsStateWithLifecycle()
+    val generating by viewModel.audioGenerating.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var systemSettingsMissing by remember { mutableStateOf(false) }
     val repeats = listOf(0, 1, 2, 3)
     val repeatLabel: (Int) -> String = { if (it == 0) "禁用" else it.toString() }
     SettingsPage("发音设置", viewModel, onBack) {
+        SettingSection("离线发音模型")
+        SettingValue(KokoroSpeechEngine.DISPLAY_NAME, "已随应用安装 · 英音与美音")
         SettingSection("单词发音")
         SettingOptions("口音", null, listOf(true, false), settings.preferUsPronunciation,
             { if (it) "美音" else "英音" }, viewModel::setAccentUs)
@@ -134,11 +138,16 @@ internal fun PronunciationSettingsScreen(viewModel: ProfileAndDataViewModel, onB
             viewModel::setAfterAnswerAudio)
         SettingOptions("显示答案前自动发音", null, repeats, settings.beforeAnswerRepeats, repeatLabel,
             viewModel::setBeforeAnswerAudio)
-        SettingLink("试听发音", if (playing) "正在播放" else "使用上方口音与速度") { viewModel.previewPronunciation() }
+        val previewStatus = when {
+            playing -> "正在播放"
+            generating -> "正在生成语音"
+            else -> "使用上方口音与速度"
+        }
+        SettingLink("试听发音", previewStatus) { viewModel.previewPronunciation() }
         error?.let {
             SettingValue("试听提示", it)
         }
-        SettingLink("系统语音设置", "安装或更换离线英语语音") {
+        SettingLink("系统语音设置", "为模型无法朗读的内容提供备用语音") {
             val intent = Intent("com.android.settings.TTS_SETTINGS")
             try {
                 context.startActivity(intent)

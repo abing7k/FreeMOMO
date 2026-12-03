@@ -96,6 +96,7 @@ class ProfileAndDataViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
     val audioError = pronunciationPlayer.error
     val audioPlaying = pronunciationPlayer.playing
+    val audioGenerating = pronunciationPlayer.generating
 
     fun setCombinedDailyGoal(combined: Boolean) = changeSettings { it.copy(combinedDailyGoal = combined) }
     fun setReviewPriority(priority: ReviewPriority) = changeSettings { it.copy(reviewPriority = priority) }

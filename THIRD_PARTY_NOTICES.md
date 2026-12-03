@@ -40,6 +40,12 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Bundled pronunciation audio
+## Bundled Kokoro model and speech runtime
 
-FreeMOMO generated pronunciations for its seed wordbooks and the audio preview from its own text using [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (US and UK voices) and encoded the resulting clips with FFmpeg. The Android application bundles the generated audio clips. The generator and encoder are build-time tools. See `Android/tools/generate_seed_audio.py` for the reproduction script.
+- [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) weights and voice embeddings are distributed under Apache-2.0. The app uses the [Sherpa-ONNX INT8 conversion](https://huggingface.co/csukuangfj/kokoro-int8-multi-lang-v1_0) with the English (US and GB) lexicons. The ONNX weights and the two selected embeddings are unchanged. The build replaces unused embeddings with zeros at their existing indices and creates indexes for the lexicons.
+- [Sherpa-ONNX v2.0.3](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.3) is distributed under Apache-2.0. Its Android runtime includes [ONNX Runtime](https://github.com/microsoft/onnxruntime), distributed under the MIT license.
+- The APK includes license and runtime notices under `assets/licenses/`, along with the model package's license in `assets/kokoro-v1-int8/`.
+
+## Acknowledgments
+
+Thanks to the [Kokoro](https://github.com/hexgrad/kokoro) and [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx) contributors for making local speech synthesis available, and to [MaiMemo and the SSP-MMC authors](https://github.com/maimemo/SSP-MMC) for sharing their memory scheduling research.

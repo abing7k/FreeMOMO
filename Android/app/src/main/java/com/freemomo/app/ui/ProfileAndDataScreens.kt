@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.freemomo.app.BuildConfig
 import com.freemomo.app.viewmodel.ProfileAndDataViewModel
+import com.freemomo.core.audio.KokoroSpeechEngine
 import com.freemomo.domain.model.AppThemeMode
 import com.freemomo.domain.model.StudyMode
 import com.freemomo.ui.components.ChoiceRow
@@ -215,6 +216,13 @@ fun ProfileAndSettingsScreen(
                         title = "发音设置",
                         subtitle = "口音、速度与自动发音",
                         onClick = onOpenPronunciationSettings
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    NavEntryRow(
+                        title = "离线发音模型",
+                        subtitle = KokoroSpeechEngine.DISPLAY_NAME,
+                        onClick = onOpenPronunciationSettings,
+                        testTag = "row_offline_speech_model"
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     NavEntryRow(

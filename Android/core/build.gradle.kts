@@ -6,9 +6,13 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+val kokoroBundle = rootProject.layout.projectDirectory.dir(".gradle/kokoro-bundle")
+val kokoroRuntime = files(kokoroBundle.file("sherpa-onnx-2.0.3.aar")).builtBy(":prepareKokoro")
+
 android {
     namespace = "com.freemomo.core"
     compileSdk = 35
+    sourceSets["main"].assets.srcDir(kokoroBundle.dir("assets"))
 
     defaultConfig {
         minSdk = 26
@@ -24,7 +28,12 @@ android {
     }
 }
 
+tasks.named("preBuild") {
+    dependsOn(":prepareKokoro")
+}
+
 dependencies {
+    compileOnly(kokoroRuntime)
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
