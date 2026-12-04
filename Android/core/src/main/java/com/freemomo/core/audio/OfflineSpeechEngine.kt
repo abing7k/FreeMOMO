@@ -2,33 +2,44 @@ package com.freemomo.core.audio
 
 import android.content.Context
 import android.util.Log
-import com.google.mediapipe.tasks.audio.texttospeech.SynthesisOptions
-import com.google.mediapipe.tasks.audio.texttospeech.TextToSpeech
-import com.google.mediapipe.tasks.audio.texttospeech.TextToSpeechOptions
-import com.google.mediapipe.tasks.core.BaseOptions
-import com.google.mediapipe.tasks.core.Delegate
+import com.github.csukuangfj.piper.phonemize.piperPhonemizeInitialize
+import com.github.csukuangfj.piper.phonemize.piperPhonemizeText
+import com.k2fsa.sherpa.onnx.GenerationConfig
+import com.k2fsa.sherpa.onnx.OfflineTts
+import com.k2fsa.sherpa.onnx.OfflineTtsConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.BufferedOutputStream
-import java.io.DataOutputStream
 import java.io.File
 import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.CoroutineContext
 
 enum class PronunciationAccent { US, UK }
 
 data class PronunciationVoice(val accent: PronunciationAccent, val male: Boolean = false) {
-    internal val id: String
-        get() = when (accent) {
-            PronunciationAccent.US -> if (male) "lucas" else "freya"
-            PronunciationAccent.UK -> if (male) "bm_george" else "bf_emma"
+    internal val phonemizerVoice: String
+        get() = if (accent == PronunciationAccent.US) "en-us" else "en-GB-x-rp"
+
+    // Kokoro v1.1-zh has no native English male embedding. Use its zm_010
+    // timbre with the selected English phonemizer rules for the trial.
+    internal val speakerId: Int
+        get() = when {
+            male -> 59  // zm_010
+            accent == PronunciationAccent.US -> 0  // af_maple
+            else -> 2  // bf_vale
         }
+
+    internal val id: String
+        get() = "${if (accent == PronunciationAccent.US) "en-us" else "en-gb"}-$speakerId"
 }
 
 @Singleton
@@ -36,8 +47,7 @@ class OfflineSpeechEngine @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
     private val lock = Mutex()
-    private var tts: TextToSpeech? = null
-    private var loadedAccent: PronunciationAccent? = null
+    private var tts: OfflineTts? = null
 
     suspend fun synthesize(text: String, voice: PronunciationVoice): File? = withContext(Dispatchers.IO) {
         lock.withLock {
@@ -47,7 +57,7 @@ class OfflineSpeechEngine @Inject constructor(
             val directory = File(context.cacheDir, AUDIO_CACHE_DIR)
             check(directory.isDirectory || directory.mkdirs())
             val cacheKey = MessageDigest.getInstance("SHA-256")
-                .digest("v2|${voice.accent}|${voice.id}|${text.trim()}".toByteArray(Charsets.UTF_8))
+                .digest("$MODEL_DIR|${voice.id}|${text.trim()}".toByteArray(Charsets.UTF_8))
                 .joinToString("") { "%02x".format(it) }
             val cached = File(directory, "$cacheKey.wav")
             if (cached.length() > WAV_HEADER_BYTES) {
@@ -55,18 +65,34 @@ class OfflineSpeechEngine @Inject constructor(
                 return@withLock cached
             }
 
-            val engine = engine(voice)
-            currentCoroutineContext().ensureActive()
-            val result = engine.synthesizeAsync(text.trim(), SynthesisOptions(voiceId = voice.id))
-            currentCoroutineContext().ensureActive()
-            if (result.samples.isEmpty() || result.sampleRateHz <= 0) return@withLock null
+            val coroutine = currentCoroutineContext()
+            val engine = engine()
+            coroutine.ensureActive()
+            val phonemes = checkNotNull(piperPhonemizeText(text.trim(), voice.phonemizerVoice)) {
+                "Could not phonemize English text"
+            }
+            val sentences = try {
+                Array(phonemes.numSentences) { index ->
+                    phonemes.getPhonemes(index).toKokoroPhonemes()
+                }
+            } finally {
+                phonemes.close()
+            }
+            if (sentences.isEmpty()) return@withLock null
+            val result = engine.generateWithConfigAndCallback(
+                text = "",
+                config = GenerationConfig(sid = voice.speakerId, phonemeCodepoints = sentences),
+                callback = SynthesisCallback(coroutine)
+            )
+            coroutine.ensureActive()
+            if (result.samples.isEmpty() || result.sampleRate <= 0) return@withLock null
 
             val temporary = File.createTempFile("speech-", ".tmp", directory)
             try {
-                writeWav(temporary, result.samples, result.sampleRateHz)
+                check(result.save(temporary.absolutePath)) { "Could not write synthesized audio" }
                 check(temporary.renameTo(cached)) { "Could not commit synthesized audio" }
                 pruneCache(directory, cached)
-                Log.d(TAG, "Generated ${voice.id} audio (${result.sampleRateHz} Hz, ${text.length} chars)")
+                Log.d(TAG, "Generated ${voice.id} audio (${result.sampleRate} Hz, ${text.length} chars)")
                 cached
             } finally {
                 temporary.delete()
@@ -98,65 +124,56 @@ class OfflineSpeechEngine @Inject constructor(
         }
     }
 
-    private fun engine(voice: PronunciationVoice): TextToSpeech {
-        tts?.takeIf { loadedAccent == voice.accent }?.let { return it }
-        tts?.close()
-        tts = null
-        loadedAccent = null
-        val model = ensureModelFile(voice.accent)
-        return TextToSpeech.create(
-            TextToSpeechOptions(
-                baseOptions = BaseOptions.builder()
-                    .setModelAssetPath(model.absolutePath)
-                    .setDelegate(Delegate.CPU)
-                    .build(),
-                defaultVoiceId = voice.id,
-                cacheDir = File(context.cacheDir, "speech-runtime/${voice.accent.name}").apply { mkdirs() }.absolutePath
-            )
-        ).also {
-            tts = it
-            loadedAccent = voice.accent
-        }
+    // Sherpa 2.0.2 looks up the typed invoke(float[]) method via JNI.
+    private class SynthesisCallback(private val coroutine: CoroutineContext) : (FloatArray) -> Int {
+        override fun invoke(samples: FloatArray): Int = if (coroutine.isActive) 1 else 0
     }
 
-    private fun ensureModelFile(accent: PronunciationAccent): File {
-        val (asset, size) = when (accent) {
-            PronunciationAccent.US -> "phonon_int8.litertlm" to 87_205_888L
-            PronunciationAccent.UK -> "kokoro_int8_fp16.litertlm" to 294_783_298L
-        }
-        val model = File(context.filesDir, asset)
-        if (model.isFile && model.length() == size) return model
-
-        val partial = File(context.filesDir, "$asset.part")
-        try {
-            context.assets.open(asset).use { input -> partial.outputStream().use(input::copyTo) }
-            check(partial.length() == size) { "Speech model asset is incomplete" }
-            check(partial.renameTo(model)) { "Could not install speech model" }
-        } finally {
-            partial.delete()
-        }
-        return model
-    }
-
-    private fun writeWav(file: File, samples: FloatArray, sampleRate: Int) {
-        val pcmBytes = samples.size * Short.SIZE_BYTES
-        DataOutputStream(BufferedOutputStream(file.outputStream())).use { output ->
-            output.writeBytes("RIFF")
-            output.writeInt(Integer.reverseBytes(36 + pcmBytes))
-            output.writeBytes("WAVEfmt ")
-            output.writeInt(Integer.reverseBytes(16))
-            output.writeShort(java.lang.Short.reverseBytes(1.toShort()).toInt())
-            output.writeShort(java.lang.Short.reverseBytes(1.toShort()).toInt())
-            output.writeInt(Integer.reverseBytes(sampleRate))
-            output.writeInt(Integer.reverseBytes(sampleRate * Short.SIZE_BYTES))
-            output.writeShort(java.lang.Short.reverseBytes(Short.SIZE_BYTES.toShort()).toInt())
-            output.writeShort(java.lang.Short.reverseBytes(16.toShort()).toInt())
-            output.writeBytes("data")
-            output.writeInt(Integer.reverseBytes(pcmBytes))
-            samples.forEach { sample ->
-                val pcm = (sample.coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort()
-                output.writeShort(java.lang.Short.reverseBytes(pcm).toInt())
+    private fun IntArray.toKokoroPhonemes(): IntArray = buildList {
+        for (phoneme in this@toKokoroPhonemes) {
+            when (phoneme) {
+                'ɚ'.code -> {
+                    add('ə'.code)
+                    add('ɹ'.code)
+                }
+                'ɝ'.code -> {
+                    add('ɜ'.code)
+                    add('ɹ'.code)
+                }
+                else -> add(phoneme)
             }
+        }
+    }.toIntArray()
+
+    private fun engine(): OfflineTts {
+        tts?.let { return it }
+
+        check(piperPhonemizeInitialize(context) >= 0) { "Could not initialize the English phonemizer" }
+        val engine = OfflineTts(
+            assetManager = context.assets,
+            config = OfflineTtsConfig(
+                model = OfflineTtsModelConfig(
+                    kokoro = OfflineTtsKokoroModelConfig(
+                        model = "$MODEL_DIR/model.int8.onnx",
+                        voices = "$MODEL_DIR/voices.bin",
+                        tokens = "$MODEL_DIR/tokens.txt"
+                    ),
+                    numThreads = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
+                )
+            )
+        )
+        tts = engine
+        removeLegacySpeechAssets()
+        return engine
+    }
+
+    private fun removeLegacySpeechAssets() {
+        listOf("phonon_int8.litertlm", "kokoro_int8_fp16.litertlm").forEach { name ->
+            File(context.filesDir, name).delete()
+            File(context.filesDir, "$name.part").delete()
+        }
+        listOf("phonon-audio", "phonon-runtime", "speech-runtime", "kokoro-v1-int8").forEach { name ->
+            File(context.cacheDir, name).deleteRecursively()
         }
     }
 
@@ -180,9 +197,10 @@ class OfflineSpeechEngine @Inject constructor(
     }
 
     companion object {
-        const val DISPLAY_NAME = "Phonon 31M / Kokoro-82M"
+        const val DISPLAY_NAME = "Kokoro-82M v1.1 · Sherpa-ONNX"
+        private const val MODEL_DIR = "kokoro-int8-multi-lang-v1_1"
         private const val TAG = "FreeMomoSpeech"
-        private const val AUDIO_CACHE_DIR = "phonon-audio"
+        private const val AUDIO_CACHE_DIR = "kokoro-v1.1-audio"
         private const val MAX_INPUT_LENGTH = 1_000
         private const val MAX_PREFETCH_ITEMS = 6
         private const val WAV_HEADER_BYTES = 44L

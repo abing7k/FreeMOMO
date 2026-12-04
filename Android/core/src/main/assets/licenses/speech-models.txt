@@ -1,14 +1,13 @@
-Phonon 31M by Gradium
-https://huggingface.co/gradium/phonon-31m-en
-INT8 LiteRT-LM conversion: https://huggingface.co/litert-community/phonon-31m-en
+Kokoro-82M v1.1-zh by Hexgrad (Apache License 2.0)
+https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh
+INT8 model from the official Sherpa-ONNX 2.0.2 Android TTS engine.
+https://k2-fsa.github.io/sherpa/onnx/tts/apk-engine.html
 
-Kokoro-82M by Hexgrad
-https://huggingface.co/hexgrad/Kokoro-82M
-CPU LiteRT-LM conversion: https://huggingface.co/litert-community/Kokoro-82M
+Sherpa-ONNX v2.0.2 (Apache License 2.0)
+https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.2
+Includes ONNX Runtime. See onnxruntime-LICENSE and onnxruntime-ThirdPartyNotices.txt.
 
-Inference uses Google MediaPipe Tasks Audio and LiteRT.
-https://github.com/google-ai-edge/mediapipe
-https://github.com/google-ai-edge/LiteRT
-
-The models and runtime are distributed under Apache License, Version 2.0.
-See Apache-2.0.txt.
+Piper Phonemize v1.5.9 with eSpeak NG (GPL 3.0)
+https://github.com/csukuangfj/piper-phonemize/tree/v1.5.9
+https://github.com/espeak-ng/espeak-ng
+See piper-phonemize-GPL-3.0.txt.

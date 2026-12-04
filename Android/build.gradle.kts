@@ -24,11 +24,12 @@ subprojects {
     }
 }
 
-tasks.register<Exec>("preparePhonon") {
-    description = "Download and verify the pinned Phonon 31M LiteRT TTS model"
-    val script = layout.projectDirectory.file("tools/prepare_phonon.py")
-    val bundle = layout.projectDirectory.dir(".gradle/phonon-bundle")
+tasks.register<Exec>("prepareKokoro") {
+    description = "Prepare Kokoro v1.1 INT8 from the official Sherpa-ONNX Android engine"
+    val script = layout.projectDirectory.file("tools/prepare_kokoro.py")
+    val bundle = layout.projectDirectory.dir(".gradle/sherpa-v202")
     inputs.file(script)
-    outputs.dir(bundle)
+    outputs.dir(bundle.dir("assets"))
+    outputs.files(bundle.file("sherpa-onnx-2.0.2.aar"), bundle.file("piper-phonemize-1.5.9.aar"))
     commandLine("python3", script.asFile.absolutePath)
 }

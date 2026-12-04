@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.freemomo.algorithm.model.ReviewPriority
 import com.freemomo.app.viewmodel.ProfileAndDataViewModel
+import com.freemomo.core.audio.OfflineSpeechEngine
 import com.freemomo.ui.components.ChoiceRow
 
 private fun orderLabel(priority: ReviewPriority): String = when (priority) {
@@ -128,7 +129,7 @@ internal fun PronunciationSettingsScreen(viewModel: ProfileAndDataViewModel, onB
         SettingSection("离线朗读")
         SettingOptions("口音", null, listOf(true, false), settings.preferUsPronunciation,
             { if (it) "美音" else "英音" }, viewModel::setAccentUs)
-        SettingOptions("音色", null, listOf(false, true), settings.malePronunciation,
+        SettingOptions("音色", "男声使用模型自带的中文男声音色试读英语。", listOf(false, true), settings.malePronunciation,
             { if (it) "男声" else "女声" }, viewModel::setMalePronunciation)
         val rates = listOf(0.8f, 1f, 1.2f)
         SettingOptions("语速", null, rates, rates.minBy { kotlin.math.abs(it - settings.speechRate) },
@@ -136,7 +137,7 @@ internal fun PronunciationSettingsScreen(viewModel: ProfileAndDataViewModel, onB
         val previewStatus = when {
             playing -> "正在播放"
             generating -> "正在生成语音"
-            else -> if (settings.preferUsPronunciation) "Phonon 31M" else "Kokoro-82M"
+            else -> OfflineSpeechEngine.DISPLAY_NAME
         }
         SettingLink("试听发音", previewStatus) { viewModel.previewPronunciation() }
         error?.let { SettingValue("试听提示", it) }

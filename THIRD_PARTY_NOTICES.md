@@ -40,10 +40,9 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Bundled speech models and runtime
+## Bundled Android speech model and runtime
 
-- [Phonon 31M](https://huggingface.co/gradium/phonon-31m-en) by Gradium is distributed under Apache-2.0. The APK includes the [LiteRT Community INT8 bundle](https://huggingface.co/litert-community/phonon-31m-en) for US English.
-- [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by Hexgrad is distributed under Apache-2.0. The APK includes the [LiteRT Community CPU bundle](https://huggingface.co/litert-community/Kokoro-82M) for British English.
-- Speech synthesis uses the [MediaPipe Tasks Audio](https://github.com/google-ai-edge/mediapipe) runtime under Apache-2.0. The APK includes a copy of the license and model attribution in `assets/licenses/`.
-
-Thanks to Gradium, Hexgrad, and the Google AI Edge and LiteRT Community contributors for their work on local speech synthesis.
+- [Kokoro-82M v1.1-zh](https://huggingface.co/hexgrad/Kokoro-82M-v1.1-zh) by Hexgrad is distributed under Apache-2.0. The INT8 checkpoint, embeddings and tokens come from the [Sherpa-ONNX Android TTS engine](https://k2-fsa.github.io/sherpa/onnx/tts/apk-engine.html).
+- [Sherpa-ONNX v2.0.2](https://github.com/k2-fsa/sherpa-onnx/tree/v2.0.2) is distributed under Apache-2.0 and includes [ONNX Runtime](https://github.com/microsoft/onnxruntime).
+- [Piper Phonemize v1.5.9](https://github.com/csukuangfj/piper-phonemize/tree/v1.5.9) provides the eSpeak NG text frontend and is distributed under GPL-3.0. Its source and build files are available at the linked tag.
+- The APK contains the corresponding notices under `assets/licenses/`.

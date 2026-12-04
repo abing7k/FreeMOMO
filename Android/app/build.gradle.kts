@@ -16,6 +16,12 @@ val releaseSigningProperties = Properties().apply {
     }
 }
 
+val speechBundle = rootProject.layout.projectDirectory.dir(".gradle/sherpa-v202")
+val speechRuntime = files(
+    speechBundle.file("sherpa-onnx-2.0.2.aar"),
+    speechBundle.file("piper-phonemize-1.5.9.aar")
+).builtBy(":prepareKokoro")
+
 android {
     namespace = "com.freemomo.app"
     compileSdk = 35
@@ -24,8 +30,8 @@ android {
         applicationId = "org.freemomo.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 105
-        versionName = "1.0.5"
+        versionCode = 106
+        versionName = "1.0.6"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -62,7 +68,10 @@ android {
         buildConfig = true
     }
     packaging {
-        jniLibs { useLegacyPackaging = true }
+        jniLibs {
+            useLegacyPackaging = true
+            excludes += setOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so")
+        }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
@@ -75,6 +84,7 @@ android {
 }
 
 dependencies {
+    implementation(speechRuntime)
     implementation(project(":algorithm"))
     implementation(project(":core"))
     implementation(project(":domain"))

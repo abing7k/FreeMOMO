@@ -92,7 +92,7 @@ class PronunciationPlayer @Inject constructor(private val speechEngine: OfflineS
                         Log.e(TAG, "Offline pronunciation failed", error)
                         _error.value = "离线语音未能播放，请重试。"
                     } catch (error: LinkageError) {
-                        Log.e(TAG, "LiteRT audio runtime could not load", error)
+                        Log.e(TAG, "Sherpa-ONNX audio runtime could not load", error)
                         _error.value = "当前设备无法加载离线语音模型。"
                         break
                     }

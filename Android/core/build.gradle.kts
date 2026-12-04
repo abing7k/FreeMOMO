@@ -6,10 +6,16 @@ plugins {
     alias(libs.plugins.hilt)
 }
 
+val speechBundle = rootProject.layout.projectDirectory.dir(".gradle/sherpa-v202")
+val speechRuntime = files(
+    speechBundle.file("sherpa-onnx-2.0.2.aar"),
+    speechBundle.file("piper-phonemize-1.5.9.aar")
+).builtBy(":prepareKokoro")
+
 android {
     namespace = "com.freemomo.core"
     compileSdk = 35
-    sourceSets["main"].assets.srcDir(rootProject.layout.projectDirectory.dir(".gradle/phonon-bundle/assets"))
+    sourceSets["main"].assets.srcDir(speechBundle.dir("assets"))
 
     defaultConfig {
         minSdk = 26
@@ -26,11 +32,11 @@ android {
 }
 
 tasks.named("preBuild") {
-    dependsOn(":preparePhonon")
+    dependsOn(":prepareKokoro")
 }
 
 dependencies {
-    implementation("com.google.mediapipe:tasks-audio:1.2.3")
+    compileOnly(speechRuntime)
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
