@@ -204,6 +204,8 @@ data class UserSettingsEntity(
     val wordAutoPlayOverride: Boolean? = null,
     @androidx.room.ColumnInfo(defaultValue = "0") val autoPlayExampleAudio: Boolean = false,
     @androidx.room.ColumnInfo(defaultValue = "0") val malePronunciation: Boolean = false,
+    @androidx.room.ColumnInfo(defaultValue = "0") val googleOnlinePronunciation: Boolean = false,
+    @androidx.room.ColumnInfo(defaultValue = "'KNOWN,VAGUE,FORGOT'") val reviewButtonOrder: String = "KNOWN,VAGUE,FORGOT",
     @androidx.room.ColumnInfo(defaultValue = "0") val randomAutoSelection: Boolean = false,
     val updatedAtEpochMs: Long
 )
@@ -244,3 +246,25 @@ data class SyncChangeLogEntity(
 
 @Entity(tableName = "selected_words")
 data class SelectedWordEntity(@PrimaryKey val wordId: String)
+
+
+@Entity(
+    tableName = "daily_reinforcements",
+    primaryKeys = ["wordId", "studyDay"],
+    indices = [Index(value = ["studyDay", "isComplete", "updatedAtEpochMs"])]
+)
+data class DailyReinforcementEntity(
+    val wordId: String,
+    val studyDay: String,
+    val wordbookId: String,
+    val firstRating: String,
+    val isNewWord: Boolean,
+    val repeatCount: Int,
+    val delayCards: Int,
+    val knownPreview: String,
+    val vaguePreview: String,
+    val forgotPreview: String,
+    val firstResponseAtEpochMs: Long,
+    val isComplete: Boolean = false,
+    val updatedAtEpochMs: Long
+)

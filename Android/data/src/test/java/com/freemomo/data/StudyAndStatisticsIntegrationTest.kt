@@ -13,7 +13,6 @@ import com.freemomo.domain.model.VocabularyWord
 import com.freemomo.domain.model.WordbookCategory
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -77,7 +76,7 @@ class StudyAndStatisticsIntegrationTest {
     }
 
     @Test
-    fun bookSelection_requiresActiveBookAndPreservesGlobalPlanAndOrder() = runTest {
+    fun bookSelection_scopesStudyToActiveBookAndPreservesOtherSelections() = runTest {
         val first = wordbookRepo.createCustomWordbook("第一本", "")
         val second = wordbookRepo.createCustomWordbook("第二本", "")
         val time = Instant.parse("2026-12-03T14:10:00Z")
@@ -98,19 +97,77 @@ class StudyAndStatisticsIntegrationTest {
 
         settingsRepo.updateSettings { it.copy(activeWordbookId = second) }
         assertTrue(runCatching { wordbookRepo.selectNewWords(first, setOf("bear")) }.exceptionOrNull() is IllegalArgumentException)
-        assertEquals(1, wordbookRepo.autoSelectNewWords(second, time))
-        assertEquals(0, wordbookRepo.autoSelectNewWords(second, time))
+        assertEquals(2, wordbookRepo.autoSelectNewWords(second, time))
         assertEquals(
-            listOf("chair", "apple", "desk"),
-            studyAndStatsRepo.buildStudySessionQueue(now = time).map { it.snapshot.word.id }
+            listOf("apple", "desk", "eagle"),
+            studyAndStatsRepo.buildStudySessionQueue(now = time, wordbookId = second).map { it.snapshot.word.id }
+        )
+        assertEquals(
+            listOf("chair", "apple"),
+            studyAndStatsRepo.buildStudySessionQueue(now = time, wordbookId = first).map { it.snapshot.word.id }
         )
 
         settingsRepo.updateSettings { it.copy(dailyNewWordsGoal = 1, combinedDailyGoal = true) }
         assertEquals(0, wordbookRepo.autoSelectNewWords(second, time))
-        // Explicitly selected words are learned even after reducing the future selection target.
-        assertEquals(3, studyAndStatsRepo.buildStudySessionQueue(now = time).size)
-        assertEquals(1, wordbookRepo.selectNewWords(second, setOf("eagle", "bear")))
-        assertEquals(4, studyAndStatsRepo.buildStudySessionQueue(now = time).size)
+        assertEquals(3, studyAndStatsRepo.buildStudySessionQueue(now = time, wordbookId = second).size)
+        assertEquals(0, wordbookRepo.selectNewWords(second, setOf("eagle", "bear")))
+
+        val learned = studyAndStatsRepo.buildStudySessionQueue(now = time, wordbookId = second)
+            .first { it.snapshot.word.id == "desk" }
+        studyAndStatsRepo.submitCardFeedback(learned, ReviewRating.KNOWN, 100, 500, time)
+        val records = studyAndStatsRepo.getReviewHistoryForWord("desk")
+        val relearning = studyAndStatsRepo.buildWordbookRelearningQueue(second, random = false)
+        assertEquals(listOf("apple", "desk", "eagle"), relearning.map { it.snapshot.word.id })
+        assertEquals(records, studyAndStatsRepo.getReviewHistoryForWord("desk"))
+        val desk = relearning.single { it.snapshot.word.id == "desk" }
+        assertFalse(desk.isNewWord)
+        assertTrue(desk.ratingPreviews.getValue(ReviewRating.KNOWN).displayLabel.endsWith(" 天后"))
+        for (rating in listOf(ReviewRating.VAGUE, ReviewRating.FORGOT)) {
+            assertTrue(desk.ratingPreviews.getValue(rating).displayLabel.startsWith("今日 / "))
+        }
+
+        val repeated = requireNotNull(studyAndStatsRepo.submitCardFeedback(
+            desk, ReviewRating.FORGOT, 400, 800, time.plusSeconds(10)
+        ))
+        assertEquals(ReviewRating.FORGOT, repeated.firstSessionRating)
+        assertEquals(1, repeated.intraSessionAttempts)
+        assertTrue(repeated.snapshot.isInMistakeBook)
+        val repeatedAgain = requireNotNull(studyAndStatsRepo.submitCardFeedback(
+            repeated, ReviewRating.FORGOT, 400, 800, time.plusSeconds(20)
+        ))
+        assertEquals(2, repeatedAgain.intraSessionAttempts)
+        assertNull(studyAndStatsRepo.submitCardFeedback(
+            repeatedAgain, ReviewRating.KNOWN, 400, 800, time.plusSeconds(30)
+        ))
+        assertEquals(
+            listOf(ReviewRating.FORGOT, ReviewRating.KNOWN),
+            studyAndStatsRepo.getReviewHistoryForWord("desk").map { it.rating }
+        )
+    }
+
+    @Test
+    fun studiedWordsCarryProgressAcrossSessionsWithoutCountingOtherBooksOrDays() = runTest {
+        val bookId = wordbookRepo.createCustomWordbook("进度测试", "")
+        val otherBookId = wordbookRepo.createCustomWordbook("另一本", "")
+        val now = Instant.parse("2026-12-03T14:10:00Z")
+        for (index in 1..100) {
+            val id = "chapter_$index"
+            wordbookRepo.saveCustomWord(VocabularyWord(id, id, chineseDefinition = "释义"), bookId)
+        }
+        settingsRepo.updateSettings { it.copy(activeWordbookId = bookId, dailyNewWordsGoal = 3000) }
+        assertEquals(100, wordbookRepo.autoSelectNewWords(bookId, now))
+        val initial = studyAndStatsRepo.buildStudySessionQueue(now = now, wordbookId = bookId)
+        studyAndStatsRepo.submitCardFeedback(initial.first(), ReviewRating.KNOWN, 100, 500, now)
+
+        val remaining = studyAndStatsRepo.buildStudySessionQueue(
+            includeDueReviews = false, now = now, wordbookId = bookId
+        )
+        val studied = studyAndStatsRepo.getStudiedWordIds(bookId, true, false, now)
+        assertEquals(setOf(initial.first().snapshot.word.id), studied)
+        assertEquals(listOf(2, 100), listOf(studied.size + 1, studied.size + remaining.size))
+        assertTrue(studyAndStatsRepo.getStudiedWordIds(otherBookId, true, true, now).isEmpty())
+        assertTrue(studyAndStatsRepo.getStudiedWordIds(bookId, true, true, now.plusSeconds(86_400)).isEmpty())
+        assertTrue(studyAndStatsRepo.getStudiedWordIds(bookId, false, true, now).isEmpty())
     }
 
     @Test
@@ -128,6 +185,55 @@ class StudyAndStatisticsIntegrationTest {
     }
 
     @Test
+    fun forgottenWord_reinforcementSurvivesSessionRebuildAndKeepsFirstSchedule() = runTest {
+        val bookId = wordbookRepo.createCustomWordbook("日内补强恢复", "")
+        wordbookRepo.saveCustomWord(VocabularyWord("w_restore", "restore", chineseDefinition = "恢复"), bookId)
+        settingsRepo.updateSettings { it.copy(activeWordbookId = bookId, dailyNewWordsGoal = 1) }
+        wordbookRepo.selectNewWords(bookId, setOf("w_restore"))
+        val time = Instant.parse("2026-12-03T14:10:00Z")
+
+        val first = studyAndStatsRepo.buildStudySessionQueue(now = time, wordbookId = bookId).single()
+        val requeued = requireNotNull(
+            studyAndStatsRepo.submitCardFeedback(first, ReviewRating.FORGOT, 500, 900, time)
+        )
+        val initialSchedule = db.memoryDao().getMemoryState("w_restore")?.nextReviewAtEpochMs
+        assertEquals(1, requeued.intraSessionAttempts)
+        assertTrue(studyAndStatsRepo.getStudiedWordIds(bookId, true, false, time).isEmpty())
+
+        val restoredQueue = studyAndStatsRepo.buildStudySessionQueue(
+            includeDueReviews = false,
+            now = time.plusSeconds(120),
+            wordbookId = bookId
+        )
+        val restored = restoredQueue.single()
+        assertEquals("w_restore", restored.snapshot.word.id)
+        assertEquals(1, restored.intraSessionAttempts)
+        assertEquals(ReviewRating.FORGOT, restored.firstSessionRating)
+
+        val repeatedAgain = requireNotNull(
+            studyAndStatsRepo.submitCardFeedback(
+                restored, ReviewRating.FORGOT, 300, 700, time.plusSeconds(180)
+            )
+        )
+        assertEquals(2, repeatedAgain.intraSessionAttempts)
+        val finalReinforcement = requireNotNull(
+            studyAndStatsRepo.buildStudySessionQueue(
+                includeDueReviews = false,
+                now = time.plusSeconds(240),
+                wordbookId = bookId
+            ).singleOrNull()
+        )
+        assertEquals(2, finalReinforcement.intraSessionAttempts)
+        assertNull(studyAndStatsRepo.submitCardFeedback(
+            finalReinforcement, ReviewRating.KNOWN, 250, 600, time.plusSeconds(300)
+        ))
+
+        assertEquals(1, studyAndStatsRepo.getReviewHistoryForWord("w_restore").size)
+        assertEquals(initialSchedule, db.memoryDao().getMemoryState("w_restore")?.nextReviewAtEpochMs)
+        assertTrue(studyAndStatsRepo.getStudiedWordIds(bookId, true, false, time).contains("w_restore"))
+    }
+
+    @Test
     fun unlimitedDailyNewWordsQuota_buildsFullUnrestrictedQueueOffline() = runTest {
         val bookId = wordbookRepo.createCustomWordbook("海量冲刺词书", "验证无上限词量规划", WordbookCategory.CUSTOM)
         for (i in 1..120) {
@@ -142,25 +248,30 @@ class StudyAndStatisticsIntegrationTest {
             )
         }
 
-        // Configure custom high daily goal (500 words/day — well above commercial 20-60 free caps)
+        val now = Instant.parse("2026-12-02T10:00:00Z")
         settingsRepo.updateSettings {
-            UserLearningSettings(
-                activeWordbookId = bookId,
-                dailyNewWordsGoal = 500,
-                unlimitedDailyReviews = true
-            )
+            UserLearningSettings(activeWordbookId = bookId, dailyNewWordsGoal = 30)
         }
 
-        val now = Instant.parse("2026-12-02T10:00:00Z")
         val before = wordbookRepo.observeWordbooks().first().first { it.id == bookId }
         assertEquals(120, before.unselectedWords)
         assertEquals(0, before.selectedWords)
         assertTrue(studyAndStatsRepo.buildStudySessionQueue(now = now).isEmpty())
-        wordbookRepo.selectNewWords(bookId, (1..120).mapTo(mutableSetOf()) { "w_sprint_$it" })
+        assertEquals(30, wordbookRepo.autoSelectNewWords(bookId, now))
+        val initialIds = studyAndStatsRepo.buildStudySessionQueue(now = now)
+            .mapTo(HashSet()) { it.snapshot.word.id }
+        assertEquals(30, initialIds.size)
+
+        settingsRepo.updateSettings { it.copy(dailyNewWordsGoal = 3000) }
+        assertEquals(90, wordbookRepo.autoSelectNewWords(bookId, now))
+        val pendingIds = studyAndStatsRepo.observePendingNewWordIds().first()
+        val addedCards = studyAndStatsRepo.buildPendingNewWordCards(pendingIds.toSet() - initialIds)
+        assertEquals(pendingIds.filterNot { it in initialIds }, addedCards.map { it.snapshot.word.id })
+        assertEquals(90, addedCards.size)
         val chosen = wordbookRepo.observeWordbooks().first().first { it.id == bookId }
         assertEquals(120, chosen.pendingSelectedWords)
         assertEquals(0, chosen.unselectedWords)
-        assertEquals(1, chosen.estimatedDaysToFinish(500))
+        assertEquals(1, chosen.estimatedDaysToFinish(3000))
 
         val queue = studyAndStatsRepo.buildStudySessionQueue(
             includeNewWords = true,
@@ -171,6 +282,19 @@ class StudyAndStatisticsIntegrationTest {
         assertEquals(120, queue.size)
         assertTrue(queue.all { it.isNewWord })
         assertTrue(queue.all { it.ratingPreviews.size == 3 })
+
+        val learned = queue.first()
+        studyAndStatsRepo.submitCardFeedback(learned, ReviewRating.KNOWN, 400, 800, now)
+        val expected = pendingIds - learned.snapshot.word.id
+        assertEquals(0, wordbookRepo.autoSelectNewWords(bookId, now, random = true))
+        val shuffled = studyAndStatsRepo.observePendingNewWordIds().first()
+        assertEquals(expected.toSet(), shuffled.toSet())
+        assertFalse(expected == shuffled)
+        assertEquals(shuffled, studyAndStatsRepo.buildStudySessionQueue(includeDueReviews = false, now = now)
+            .map { it.snapshot.word.id })
+        assertEquals(0, wordbookRepo.autoSelectNewWords(bookId, now, random = false))
+        assertEquals(expected, studyAndStatsRepo.observePendingNewWordIds().first())
+        assertTrue(db.wordbookDao().getSelections().any { it.wordId == learned.snapshot.word.id })
     }
 
     @Test

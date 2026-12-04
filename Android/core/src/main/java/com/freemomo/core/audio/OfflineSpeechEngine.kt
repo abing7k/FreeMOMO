@@ -25,7 +25,11 @@ import kotlin.coroutines.CoroutineContext
 
 enum class PronunciationAccent { US, UK }
 
-data class PronunciationVoice(val accent: PronunciationAccent, val male: Boolean = false) {
+data class PronunciationVoice(
+    val accent: PronunciationAccent,
+    val male: Boolean = false,
+    val googleOnline: Boolean = false
+) {
     internal val phonemizerVoice: String
         get() = if (accent == PronunciationAccent.US) "en-us" else "en-GB-x-rp"
 

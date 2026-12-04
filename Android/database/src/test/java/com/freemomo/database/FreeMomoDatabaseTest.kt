@@ -442,7 +442,7 @@ class FreeMomoDatabaseTest {
         }
 
         val migratedDb = Room.databaseBuilder(context, FreeMomoDatabase::class.java, dbFile.absolutePath)
-            .addMigrations(FreeMomoDatabase.MIGRATION_1_2, FreeMomoDatabase.MIGRATION_2_3, FreeMomoDatabase.MIGRATION_3_4, FreeMomoDatabase.MIGRATION_4_5)
+            .addMigrations(FreeMomoDatabase.MIGRATION_1_2, FreeMomoDatabase.MIGRATION_2_3, FreeMomoDatabase.MIGRATION_3_4, FreeMomoDatabase.MIGRATION_4_5, FreeMomoDatabase.MIGRATION_5_6, FreeMomoDatabase.MIGRATION_6_7, FreeMomoDatabase.MIGRATION_7_8)
             .allowMainThreadQueries()
             .build()
 

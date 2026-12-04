@@ -112,6 +112,13 @@ enum class AppThemeMode(val label: String) {
     DARK("夜间")
 }
 
+val ReviewRating.studyButtonLabel: String
+    get() = when (this) {
+        ReviewRating.KNOWN -> "认识"
+        ReviewRating.VAGUE -> "模糊"
+        ReviewRating.FORGOT -> "忘记"
+    }
+
 @Serializable
 data class UserLearningSettings(
     val activeWordbookId: String = "wb_cet4_core",
@@ -138,9 +145,14 @@ data class UserLearningSettings(
     val wordAutoPlayOverride: Boolean? = null,
     val autoPlayExampleAudio: Boolean = false,
     val malePronunciation: Boolean = false,
+    val googleOnlinePronunciation: Boolean = false,
+    val reviewButtonOrder: List<ReviewRating> = ReviewRating.entries,
     val randomAutoSelection: Boolean = false,
     val updatedAtEpochMs: Long = 0L
 ) {
+    val orderedReviewButtons: List<ReviewRating>
+        get() = (reviewButtonOrder + ReviewRating.entries).distinct()
+
     val beforeAnswerRepeats: Int
         get() = if (audioBeforeCount < 0) if (autoPlayAudio) 1 else 0 else audioBeforeCount.coerceIn(0, 3)
 

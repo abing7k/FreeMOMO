@@ -71,6 +71,7 @@ import com.freemomo.app.BuildConfig
 import com.freemomo.app.viewmodel.ProfileAndDataViewModel
 import com.freemomo.domain.model.AppThemeMode
 import com.freemomo.domain.model.StudyMode
+import com.freemomo.domain.model.studyButtonLabel
 import com.freemomo.ui.components.ChoiceRow
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -89,6 +90,18 @@ fun ProfileAndSettingsScreen(
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val webDav by viewModel.webDavConfig.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var showReviewButtonOrder by remember { mutableStateOf(false) }
+
+    if (showReviewButtonOrder) {
+        ReviewButtonOrderDialog(
+            order = settings.orderedReviewButtons,
+            onDismiss = { showReviewButtonOrder = false },
+            onSave = {
+                viewModel.setReviewButtonOrder(it)
+                showReviewButtonOrder = false
+            }
+        )
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
@@ -148,6 +161,9 @@ fun ProfileAndSettingsScreen(
             }
             ProfileRow("发音设置", "离线朗读", onClick = onOpenPronunciationSettings)
             ProfileRow("记忆算法", "SSP-MMC", onClick = onOpenMemorySettings)
+            ProfileRow("复习按钮顺序", settings.orderedReviewButtons.joinToString(" · ") { it.studyButtonLabel }) {
+                showReviewButtonOrder = true
+            }
         }
 
         item {

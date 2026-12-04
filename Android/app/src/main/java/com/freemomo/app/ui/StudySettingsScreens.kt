@@ -124,20 +124,29 @@ internal fun PronunciationSettingsScreen(viewModel: ProfileAndDataViewModel, onB
     val playing by viewModel.audioPlaying.collectAsStateWithLifecycle()
     val generating by viewModel.audioGenerating.collectAsStateWithLifecycle()
     val repeats = listOf(0, 1, 2, 3)
-    val repeatLabel: (Int) -> String = { if (it == 0) "禁用" else it.toString() }
+    val repeatLabel: (Int) -> String = { if (it == 0) "关" else "${it}次" }
     SettingsPage("发音设置", viewModel, onBack) {
-        SettingSection("离线朗读")
+        SettingSection("发音引擎")
+        SettingOptions(
+            "选择引擎", "Google 在线会将要朗读的文字发送给 Google。",
+            listOf(false, true), settings.googleOnlinePronunciation,
+            { if (it) "Google 在线" else "本地离线" }, viewModel::setGoogleOnlinePronunciation
+        )
         SettingOptions("口音", null, listOf(true, false), settings.preferUsPronunciation,
             { if (it) "美音" else "英音" }, viewModel::setAccentUs)
-        SettingOptions("音色", "男声使用模型自带的中文男声音色试读英语。", listOf(false, true), settings.malePronunciation,
-            { if (it) "男声" else "女声" }, viewModel::setMalePronunciation)
+        if (settings.googleOnlinePronunciation) {
+            SettingValue("音色", "由 Google 根据口音提供")
+        } else {
+            SettingOptions("音色", "男声使用模型自带的中文男声音色试读英语。", listOf(false, true), settings.malePronunciation,
+                { if (it) "男声" else "女声" }, viewModel::setMalePronunciation)
+        }
         val rates = listOf(0.8f, 1f, 1.2f)
         SettingOptions("语速", null, rates, rates.minBy { kotlin.math.abs(it - settings.speechRate) },
             { if (it < 1f) "慢" else if (it > 1f) "快" else "中" }, viewModel::setSpeechRate)
         val previewStatus = when {
             playing -> "正在播放"
             generating -> "正在生成语音"
-            else -> OfflineSpeechEngine.DISPLAY_NAME
+            else -> if (settings.googleOnlinePronunciation) "Google 在线" else OfflineSpeechEngine.DISPLAY_NAME
         }
         SettingLink("试听发音", previewStatus) { viewModel.previewPronunciation() }
         error?.let { SettingValue("试听提示", it) }
@@ -145,10 +154,10 @@ internal fun PronunciationSettingsScreen(viewModel: ProfileAndDataViewModel, onB
         SettingSection("自动播放")
         SettingSwitch("单词自动播放", settings.wordAutoPlayEnabled, viewModel::setWordAutoPlay)
         if (settings.wordAutoPlayEnabled) {
-            SettingOptions("显示答案前", null, repeats, settings.automaticWordBeforeRepeats, repeatLabel,
-                viewModel::setBeforeAnswerAudio)
-            SettingOptions("显示答案后", null, repeats, settings.automaticWordAfterRepeats, repeatLabel,
-                viewModel::setAfterAnswerAudio)
+            SettingOptions("看到卡片时读单词", "打开一张卡片，释义还没显示时播放。",
+                repeats, settings.automaticWordBeforeRepeats, repeatLabel, viewModel::setBeforeAnswerAudio)
+            SettingOptions("翻开答案时读单词", "点一下卡片显示释义时播放。",
+                repeats, settings.automaticWordAfterRepeats, repeatLabel, viewModel::setAfterAnswerAudio)
         }
         SettingSwitch(
             "例句自动播放", settings.autoPlayExampleAudio, viewModel::setExampleAutoPlay,

@@ -14,6 +14,7 @@ import com.freemomo.database.dao.WordDao
 import com.freemomo.database.dao.WordbookDao
 import com.freemomo.database.entity.BackupMetadataEntity
 import com.freemomo.database.entity.DailyStatisticsEntity
+import com.freemomo.database.entity.DailyReinforcementEntity
 import com.freemomo.database.entity.FavoriteWordEntity
 import com.freemomo.database.entity.LearningRecordEntity
 import com.freemomo.database.entity.MemoryStateEntity
@@ -66,7 +67,25 @@ internal data class FullDatabaseSnapshot(
     val favorites: List<FavoriteDto>,
     val mistakes: List<MistakeDto>,
     val dailyStatistics: List<DailyStatDto>,
-    val selectedWordIds: List<String> = emptyList()
+    val selectedWordIds: List<String> = emptyList(),
+    val dailyReinforcements: List<DailyReinforcementDto> = emptyList()
+)
+
+@Serializable
+internal data class DailyReinforcementDto(
+    val wordId: String,
+    val studyDay: String,
+    val wordbookId: String,
+    val firstRating: String,
+    val isNewWord: Boolean,
+    val repeatCount: Int,
+    val delayCards: Int,
+    val knownPreview: String,
+    val vaguePreview: String,
+    val forgotPreview: String,
+    val firstResponseAtEpochMs: Long,
+    val isComplete: Boolean,
+    val updatedAtEpochMs: Long
 )
 
 @Serializable
@@ -269,7 +288,8 @@ class BackupRepositoryImpl @Inject constructor(
                 favorites = collectionDao.getAllFavorites().map { it.toDto() },
                 mistakes = collectionDao.getAllMistakes().map { it.toDto() },
                 dailyStatistics = studyRecordDao.getAllDailyStatistics().map { it.toDto() },
-                selectedWordIds = wordbookDao.getSelections().map { it.wordId }
+                selectedWordIds = wordbookDao.getSelections().map { it.wordId },
+                dailyReinforcements = database.dailyReinforcementDao().getAll().map { it.toDto() }
             ) to settingsRepository.getSettings()
         }
 
@@ -277,7 +297,7 @@ class BackupRepositoryImpl @Inject constructor(
             backupFormatVersion = 2,
             appName = "FreeMOMO",
             appVersion = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty(),
-            databaseSchemaVersion = 5,
+            databaseSchemaVersion = 8,
             createdAtEpochMs = now,
             deviceId = deviceId,
             wordCount = snapshot.words.size,
@@ -382,7 +402,7 @@ class BackupRepositoryImpl @Inject constructor(
                 if (entryPath in required) payload[entryPath] = bytes
             }
             val manifest = EntityMappers.json.decodeFromString<BackupManifest>(payload.getValue(ENTRY_MANIFEST).decodeToString())
-            require(manifest.backupFormatVersion in 1..2 && manifest.databaseSchemaVersion in 1..5) {
+            require(manifest.backupFormatVersion in 1..2 && manifest.databaseSchemaVersion in 1..8) {
                 "备份版本不受支持，请使用兼容的客户端"
             }
             val snapshot = EntityMappers.json.decodeFromString<FullDatabaseSnapshot>(payload.getValue(ENTRY_SNAPSHOT_JSON).decodeToString())
@@ -417,7 +437,8 @@ class BackupRepositoryImpl @Inject constructor(
                     val sql = database.openHelper.writableDatabase
                     listOf(
                         "wordbook_words", "wordbooks", "selected_words", "memory_states", "learning_records",
-                        "review_records", "favorite_words", "mistake_words", "daily_statistics", "words"
+                        "review_records", "favorite_words", "mistake_words", "daily_statistics",
+                        "daily_reinforcements", "words"
                     ).forEach { sql.execSQL("DELETE FROM `$it`") }
                     wordDao.upsertWords(snapshot.words.map { it.toEntity() })
                     check(wordDao.countWords() == snapshot.words.size) { "备份包含重复词条" }
@@ -430,6 +451,7 @@ class BackupRepositoryImpl @Inject constructor(
                     collectionDao.upsertFavorites(snapshot.favorites.map { it.toEntity() })
                     collectionDao.upsertMistakes(snapshot.mistakes.map { it.toEntity() })
                     snapshot.dailyStatistics.forEach { studyRecordDao.upsertDailyStatistics(it.toEntity()) }
+                    database.dailyReinforcementDao().upsertAll(snapshot.dailyReinforcements.map { it.toEntity() })
                     systemMetaDao.upsertUserSettings(settings.toEntity(System.currentTimeMillis()))
                     check(database.verifyIntegrity()) { "数据库完整性检查未通过，恢复已回滚" }
                 }
@@ -501,6 +523,16 @@ class BackupRepositoryImpl @Inject constructor(
         studyDay, newWordsCount, reviewWordsCount, knownCount, vagueCount, forgotCount,
         masteredCount, totalStudyDurationMs, retentionBucketShort, retentionBucketMedium,
         retentionBucketLong, retentionBucketMastered, checkedIn, updatedAtEpochMs
+    )
+
+    private fun DailyReinforcementEntity.toDto() = DailyReinforcementDto(
+        wordId, studyDay, wordbookId, firstRating, isNewWord, repeatCount, delayCards,
+        knownPreview, vaguePreview, forgotPreview, firstResponseAtEpochMs, isComplete, updatedAtEpochMs
+    )
+
+    private fun DailyReinforcementDto.toEntity() = DailyReinforcementEntity(
+        wordId, studyDay, wordbookId, firstRating, isNewWord, repeatCount, delayCards,
+        knownPreview, vaguePreview, forgotPreview, firstResponseAtEpochMs, isComplete, updatedAtEpochMs
     )
 }
 

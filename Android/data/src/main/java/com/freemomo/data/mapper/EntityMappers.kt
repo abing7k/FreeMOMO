@@ -211,6 +211,8 @@ object EntityMappers {
         wordAutoPlayOverride = wordAutoPlayOverride,
         autoPlayExampleAudio = autoPlayExampleAudio,
         malePronunciation = malePronunciation,
+        googleOnlinePronunciation = googleOnlinePronunciation,
+        reviewButtonOrder = orderedReviewButtons.joinToString(",") { it.name },
         randomAutoSelection = randomAutoSelection,
         showBilingualExamples = showBilingualExamples,
         dayRolloverHour = dayRolloverHour,
@@ -240,6 +242,10 @@ object EntityMappers {
         wordAutoPlayOverride = wordAutoPlayOverride,
         autoPlayExampleAudio = autoPlayExampleAudio,
         malePronunciation = malePronunciation,
+        googleOnlinePronunciation = googleOnlinePronunciation,
+        reviewButtonOrder = reviewButtonOrder.split(',').mapNotNull { name ->
+            ReviewRating.entries.find { it.name == name }
+        },
         randomAutoSelection = randomAutoSelection,
         showBilingualExamples = showBilingualExamples,
         dayRolloverHour = dayRolloverHour,

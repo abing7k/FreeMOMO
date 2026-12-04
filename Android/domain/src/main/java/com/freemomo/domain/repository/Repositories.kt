@@ -34,7 +34,7 @@ interface WordbookRepository {
     fun observeWordbooks(): Flow<List<WordbookSummary>>
     fun observeWordChoices(bookId: String?): Flow<List<WordChoice>>
     suspend fun selectNewWords(bookId: String, wordIds: Set<String>): Int
-    suspend fun autoSelectNewWords(bookId: String, now: Instant = Instant.now()): Int
+    suspend fun autoSelectNewWords(bookId: String, now: Instant = Instant.now(), random: Boolean? = null): Int
     suspend fun deselectNewWord(wordId: String)
     fun observeFavorites(): Flow<List<WordMemorySnapshot>>
     fun observeMistakeWords(): Flow<List<WordMemorySnapshot>>
@@ -72,11 +72,22 @@ interface WordbookRepository {
 
 interface StudyRepository {
     fun observeTodayDashboard(): Flow<TodayDashboardOverview>
+    fun observePendingNewWordIds(wordbookId: String? = null): Flow<List<String>>
+    suspend fun buildPendingNewWordCards(wordIds: Set<String>, wordbookId: String? = null): List<StudySessionCard>
+    suspend fun buildWordbookRelearningQueue(wordbookId: String, random: Boolean): List<StudySessionCard>
+    suspend fun getStudiedWordIds(
+        wordbookId: String?,
+        includeNewWords: Boolean,
+        includeReviews: Boolean,
+        now: Instant
+    ): Set<String>
+
     suspend fun buildStudySessionQueue(
         includeNewWords: Boolean = true,
         includeDueReviews: Boolean = true,
         mistakeBookOnly: Boolean = false,
-        now: Instant = Instant.now()
+        now: Instant = Instant.now(),
+        wordbookId: String? = null
     ): List<StudySessionCard>
 
     suspend fun submitCardFeedback(

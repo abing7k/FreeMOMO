@@ -16,17 +16,23 @@ import com.freemomo.domain.repository.StudyRepository
 import com.freemomo.domain.repository.WordbookRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Instant
 import javax.inject.Inject
 
 data class ActiveStudySessionUiState(
     val isInSession: Boolean = false,
+    val isWordbookRelearning: Boolean = false,
     val isLoading: Boolean = false,
     val queue: List<StudySessionCard> = emptyList(),
     val completedCount: Int = 0,
@@ -60,6 +66,9 @@ class LearningViewModel @Inject constructor(
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), UserLearningSettings())
 
     private val _sessionState = MutableStateFlow(ActiveStudySessionUiState())
+    private var sessionLoad: Job? = null
+    private var pendingWordsObserver: Job? = null
+    private var sessionWordbookId: String? = null
     val audioError = pronunciationPlayer.error
     fun clearAudioError() = pronunciationPlayer.clearError()
 
@@ -69,35 +78,68 @@ class LearningViewModel @Inject constructor(
         viewModelScope.launch {
             wordbookRepository.ensureBuiltInWordbooksSeeded()
         }
+        viewModelScope.launch {
+            settingsRepository.settingsFlow.map { it.activeWordbookId }.distinctUntilChanged().collect { activeId ->
+                if (sessionWordbookId?.let { it != activeId } == true) clearSession()
+            }
+        }
     }
 
     fun startSession(
         includeNewWords: Boolean = true,
         includeDueReviews: Boolean = true,
         mistakeBookOnly: Boolean = false
+    ) = loadSession(bookScoped = includeNewWords && !mistakeBookOnly) { bookId, now ->
+        val queue = studyRepository.buildStudySessionQueue(
+            includeNewWords = includeNewWords,
+            includeDueReviews = includeDueReviews,
+            mistakeBookOnly = mistakeBookOnly,
+            now = now,
+            wordbookId = bookId
+        )
+        val studied = if (mistakeBookOnly || queue.isEmpty()) emptySet() else {
+            studyRepository.getStudiedWordIds(bookId, includeNewWords, includeDueReviews, now)
+        }
+        val queuedIds = queue.mapTo(HashSet()) { it.snapshot.word.id }
+        queue to studied.count { it !in queuedIds }
+    }
+
+    fun relearnWordbook(wordbookId: String, random: Boolean) =
+        loadSession(bookScoped = true, relearning = true) { activeId, _ ->
+            require(wordbookId == activeId)
+            studyRepository.buildWordbookRelearningQueue(wordbookId, random) to 0
+        }
+
+    private fun loadSession(
+        bookScoped: Boolean,
+        relearning: Boolean = false,
+        buildQueue: suspend (String?, Instant) -> Pair<List<StudySessionCard>, Int>
     ) {
         if (_sessionState.value.isLoading || _sessionState.value.isSaving) return
+        pendingWordsObserver?.cancel()
+        pronunciationPlayer.stop()
+        sessionWordbookId = null
         _sessionState.update { it.copy(isLoading = true, sessionCompletedBanner = false, error = null) }
-        viewModelScope.launch {
-            val (settings, builtQueue) = try {
-                settingsRepository.getSettings() to studyRepository.buildStudySessionQueue(
-                    includeNewWords = includeNewWords,
-                    includeDueReviews = includeDueReviews,
-                    mistakeBookOnly = mistakeBookOnly
-                )
+        sessionLoad = viewModelScope.launch {
+            val (settings, session) = try {
+                val settings = settingsRepository.getSettings()
+                sessionWordbookId = settings.activeWordbookId
+                settings to buildQueue(settings.activeWordbookId.takeIf { bookScoped }, Instant.now())
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 _sessionState.update { it.copy(isLoading = false, error = "读取学习队列失败，请重试。") }
                 return@launch
             }
+            val (builtQueue, completed) = session
             val nowMs = System.currentTimeMillis()
             _sessionState.value = ActiveStudySessionUiState(
                 isInSession = builtQueue.isNotEmpty(),
+                isWordbookRelearning = relearning,
                 isLoading = false,
                 queue = builtQueue,
-                completedCount = 0,
-                totalInitialCount = builtQueue.size,
+                completedCount = completed,
+                totalInitialCount = completed + builtQueue.size,
                 isDefinitionRevealed = false,
                 showExampleChinese = settings.showBilingualExamples,
                 sessionCompletedBanner = builtQueue.isEmpty(),
@@ -108,6 +150,40 @@ class LearningViewModel @Inject constructor(
                 playBeforeAnswer(firstCard, settings)
             }
             prewarmUpcoming(builtQueue.drop(1), settings)
+            if (bookScoped && !relearning && builtQueue.isNotEmpty()) {
+                sessionWordbookId?.let(::observePendingWords)
+            }
+        }
+    }
+
+    private fun observePendingWords(wordbookId: String) {
+        pendingWordsObserver = viewModelScope.launch {
+            studyRepository.observePendingNewWordIds(wordbookId).collectLatest { pendingIds ->
+                val state = _sessionState.value
+                if (!state.isInSession) return@collectLatest
+                val queuedIds = state.queue.mapTo(HashSet()) { it.snapshot.word.id }
+                val additionalIds = pendingIds.filterNotTo(HashSet()) { it in queuedIds }
+                val cards = try {
+                    if (additionalIds.isEmpty()) emptyList()
+                    else studyRepository.buildPendingNewWordCards(additionalIds, wordbookId)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    _sessionState.update { it.copy(error = "更新待新学单词失败，请重新进入学习。") }
+                    return@collectLatest
+                }
+
+                val latest = _sessionState.value
+                if (!latest.isInSession) return@collectLatest
+                val updated = latest.updatePendingCards(pendingIds, cards)
+                if (updated !== latest) {
+                    _sessionState.value = updated
+                    val upcoming = updated.queue.asSequence().drop(1).take(3).toList()
+                    if (upcoming != latest.queue.asSequence().drop(1).take(3).toList()) {
+                        prewarmUpcoming(upcoming, settingsState.value)
+                    }
+                }
+            }
         }
     }
 
@@ -117,8 +193,15 @@ class LearningViewModel @Inject constructor(
 
     fun exitSession() {
         if (_sessionState.value.isSaving) return
+        clearSession()
+    }
+
+    private fun clearSession() {
+        sessionWordbookId = null
+        sessionLoad?.cancel()
+        pendingWordsObserver?.cancel()
         pronunciationPlayer.stop()
-        _sessionState.update { it.copy(isInSession = false, sessionCompletedBanner = false) }
+        _sessionState.update { ActiveStudySessionUiState(isSaving = it.isSaving) }
     }
 
     fun revealCard() {
@@ -173,7 +256,11 @@ class LearningViewModel @Inject constructor(
     }
 
     private fun UserLearningSettings.voice(useUs: Boolean = preferUsPronunciation) =
-        PronunciationVoice(if (useUs) PronunciationAccent.US else PronunciationAccent.UK, malePronunciation)
+        PronunciationVoice(
+            if (useUs) PronunciationAccent.US else PronunciationAccent.UK,
+            malePronunciation,
+            googleOnlinePronunciation
+        )
 
     fun toggleCurrentWordFavorite() {
         val current = _sessionState.value.currentCard ?: return
@@ -271,12 +358,32 @@ class LearningViewModel @Inject constructor(
             cardRevealedTimestampMs = null
         )
 
+        if (remaining.isEmpty()) pendingWordsObserver?.cancel()
         pronunciationPlayer.stop()
         remaining.firstOrNull()?.let { playBeforeAnswer(it, settings) }
         prewarmUpcoming(remaining.drop(1), settings)
     }
 }
 
+
+internal fun ActiveStudySessionUiState.updatePendingCards(
+    pendingIds: List<String>,
+    cards: List<StudySessionCard>
+): ActiveStudySessionUiState {
+    val queuedIds = queue.mapTo(HashSet()) { it.snapshot.word.id }
+    val added = cards.filter { queuedIds.add(it.snapshot.word.id) }
+    val merged = queue + added
+    // Leave the current card and the positions of review and reinforcement cards intact.
+    val pendingById = merged.asSequence().drop(1).filter { it.isNewWord }.associateBy { it.snapshot.word.id }
+    val ordered = pendingIds.mapNotNull(pendingById::get)
+    val reorderedIds = ordered.mapTo(HashSet()) { it.snapshot.word.id }
+    val pending = ordered.iterator()
+    val updated = merged.map { card ->
+        if (card.snapshot.word.id in reorderedIds) pending.next() else card
+    }
+    if (updated == queue) return this
+    return copy(queue = updated, totalInitialCount = totalInitialCount + added.size)
+}
 
 private fun VocabularyWord.firstSpokenExample(): String? =
     examples.firstOrNull { it.english.isNotBlank() }?.english

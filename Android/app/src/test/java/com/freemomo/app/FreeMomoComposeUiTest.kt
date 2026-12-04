@@ -222,7 +222,7 @@ class FreeMomoComposeUiTest {
                     intraSessionDelayCards = 5,
                     expectedRecallAtDue = 0.86,
                     expectedRemainingCost = 3.4,
-                    displayLabel = "2 天后"
+                    displayLabel = "今日 / 2 天后"
                 ),
                 ReviewRating.FORGOT to ReviewSchedule(
                     wordId = "w_fast",
@@ -232,7 +232,7 @@ class FreeMomoComposeUiTest {
                     intraSessionDelayCards = 3,
                     expectedRecallAtDue = 0.86,
                     expectedRemainingCost = 4.8,
-                    displayLabel = "1 天后"
+                    displayLabel = "今日 / 1 天后"
                 )
             )
         )
@@ -240,6 +240,7 @@ class FreeMomoComposeUiTest {
             ActiveStudySessionUiState(
                 isInSession = true,
                 queue = listOf(card),
+                isWordbookRelearning = true,
                 isDefinitionRevealed = false,
                 showExampleChinese = true
             )
@@ -260,6 +261,7 @@ class FreeMomoComposeUiTest {
                     onToggleFavorite = {},
                     onMarkMastered = {},
                     onOpenDetail = {},
+                    reviewButtonOrder = listOf(ReviewRating.FORGOT, ReviewRating.KNOWN, ReviewRating.VAGUE),
                     onSubmitRating = { submittedRating = it }
                 )
             }
@@ -275,7 +277,13 @@ class FreeMomoComposeUiTest {
         composeRule.onNodeWithText("9 天后").assertIsDisplayed()
         composeRule.onNodeWithText("模糊").assertIsDisplayed()
         composeRule.onNodeWithText("忘记").assertIsDisplayed()
+        composeRule.onNodeWithText("今日 / 2 天后").assertIsDisplayed()
+        composeRule.onNodeWithText("今日 / 1 天后").assertIsDisplayed()
 
+        val forgotX = composeRule.onNodeWithTag("btn_rating_forgot").fetchSemanticsNode().boundsInRoot.left
+        val knownX = composeRule.onNodeWithTag("btn_rating_known").fetchSemanticsNode().boundsInRoot.left
+        val vagueX = composeRule.onNodeWithTag("btn_rating_vague").fetchSemanticsNode().boundsInRoot.left
+        assertTrue(forgotX < knownX && knownX < vagueX)
         composeRule.onNodeWithTag("btn_rating_known").performClick()
         assertEquals(ReviewRating.KNOWN, submittedRating)
     }

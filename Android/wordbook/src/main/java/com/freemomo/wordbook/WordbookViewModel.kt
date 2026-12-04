@@ -82,25 +82,32 @@ class WordbookViewModel @Inject constructor(
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
     fun observeWordChoices(bookId: String?) = wordbookRepository.observeWordChoices(bookId)
+    fun observePendingWordIds(bookId: String) = studyRepository.observePendingNewWordIds(bookId)
 
     fun selectWords(bookId: String, wordIds: Set<String>, onSaved: () -> Unit = {}) {
         saveSelection(onSaved) { wordbookRepository.selectNewWords(bookId, wordIds) }
     }
 
-    fun automaticallySelectWords(bookId: String, onSaved: () -> Unit) {
-        saveSelection(onSaved) { wordbookRepository.autoSelectNewWords(bookId) }
+    fun automaticallySelectWords(bookId: String, random: Boolean, onSaved: () -> Unit) {
+        saveSelection(onSaved, successMessage = { count ->
+            val order = if (random) "随机" else "按词书顺序"
+            if (count > 0) "已选入 $count 词，待新学已${order}排列" else "待新学已${order}排列"
+        }) { wordbookRepository.autoSelectNewWords(bookId, random = random) }
     }
 
     private val _selectionSaving = MutableStateFlow(false)
     val selectionSaving = _selectionSaving.asStateFlow()
 
-    private fun saveSelection(onSaved: () -> Unit, select: suspend () -> Int) {
+    private fun saveSelection(
+        onSaved: () -> Unit,
+        successMessage: (Int) -> String = { if (it == 0) "没有需要补充的待选词" else "已选入 $it 词" },
+        select: suspend () -> Int
+    ) {
         if (_selectionSaving.value) return
         _selectionSaving.value = true
         viewModelScope.launch {
             try {
-                val added = select()
-                _statusMessage.value = if (added == 0) "没有需要补充的待选词" else "已选入 $added 词"
+                _statusMessage.value = successMessage(select())
                 onSaved()
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
@@ -110,10 +117,6 @@ class WordbookViewModel @Inject constructor(
                 _selectionSaving.value = false
             }
         }
-    }
-
-    fun setRandomAutoSelection(random: Boolean) {
-        viewModelScope.launch { settingsRepository.updateSettings { it.copy(randomAutoSelection = random) } }
     }
 
     fun deselectWord(wordId: String) {
@@ -192,7 +195,8 @@ class WordbookViewModel @Inject constructor(
             text = text,
             voice = PronunciationVoice(
                 if (uk) PronunciationAccent.UK else PronunciationAccent.US,
-                settings.value.malePronunciation
+                settings.value.malePronunciation,
+                settings.value.googleOnlinePronunciation
             ),
             rate = settings.value.speechRate
         )

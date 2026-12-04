@@ -1,11 +1,13 @@
 package com.freemomo.core.audio
 
+import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.PlaybackParams
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -24,7 +27,11 @@ import kotlin.coroutines.resumeWithException
 data class PronunciationUtterance(val text: String, val repeats: Int = 1)
 
 @Singleton
-class PronunciationPlayer @Inject constructor(private val speechEngine: OfflineSpeechEngine) {
+class PronunciationPlayer @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val speechEngine: OfflineSpeechEngine,
+    private val googleSpeech: GoogleOnlineSpeech
+) {
     private val main = Handler(Looper.getMainLooper())
     private val attributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -47,6 +54,7 @@ class PronunciationPlayer @Inject constructor(private val speechEngine: OfflineS
 
     fun prewarm(texts: List<String>, voice: PronunciationVoice) = onMain {
         prefetch?.cancel()
+        if (voice.googleOnline) return@onMain
         prefetch = scope.launch {
             try {
                 speechEngine.prewarm(texts, voice)
@@ -78,19 +86,28 @@ class PronunciationPlayer @Inject constructor(private val speechEngine: OfflineS
             playback = scope.launch {
                 for (utterance in queue) {
                     try {
-                        val file = try {
-                            _generating.value = true
-                            checkNotNull(speechEngine.synthesize(utterance.text, voice))
-                        } finally {
-                            _generating.value = false
+                        val speed = rate.coerceIn(0.5f, 2f)
+                        val repeats = utterance.repeats.coerceIn(1, 3)
+                        if (voice.googleOnline) {
+                            playGoogle(utterance.text, voice.accent, speed, repeats)
+                        } else {
+                            val file = try {
+                                _generating.value = true
+                                checkNotNull(speechEngine.synthesize(utterance.text, voice))
+                            } finally {
+                                _generating.value = false
+                            }
+                            playFile(file, speed, repeats)
                         }
-                        playFile(file, rate.coerceIn(0.5f, 2f), utterance.repeats.coerceIn(1, 3))
-                        Log.d(TAG, "Completed ${voice.id} playback (${utterance.text.length} chars, ${rate}x)")
+                        val engine = if (voice.googleOnline) "Google ${voice.accent}" else voice.id
+                        Log.d(TAG, "Completed $engine playback (${utterance.text.length} chars, ${rate}x)")
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
-                        Log.e(TAG, "Offline pronunciation failed", error)
-                        _error.value = "离线语音未能播放，请重试。"
+                        Log.e(TAG, "Pronunciation failed (${error.javaClass.simpleName})")
+                        _error.value = if (voice.googleOnline) "Google 在线发音不可用，请检查网络或切换到本地离线。"
+                            else "离线语音未能播放，请重试。"
+                        break
                     } catch (error: LinkageError) {
                         Log.e(TAG, "Sherpa-ONNX audio runtime could not load", error)
                         _error.value = "当前设备无法加载离线语音模型。"
@@ -104,6 +121,24 @@ class PronunciationPlayer @Inject constructor(private val speechEngine: OfflineS
     fun stop() = onMain {
         playback?.cancel()
         prefetch?.cancel()
+    }
+
+    private suspend fun playGoogle(text: String, accent: PronunciationAccent, rate: Float, repeats: Int) {
+        repeat(repeats) {
+            for (chunk in googleSpeechChunks(text)) {
+                val clip = File.createTempFile("google-speech-", ".mp3", context.cacheDir)
+                try {
+                    _generating.value = true
+                    val bytes = googleSpeech.fetch(chunk, accent)
+                    withContext(Dispatchers.IO) { clip.writeBytes(bytes) }
+                    _generating.value = false
+                    playFile(clip, rate, 1)
+                } finally {
+                    _generating.value = false
+                    clip.delete()
+                }
+            }
+        }
     }
 
     private suspend fun playFile(file: File, rate: Float, repeats: Int) {

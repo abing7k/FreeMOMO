@@ -51,6 +51,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -71,6 +72,7 @@ import com.freemomo.algorithm.model.ReviewRating
 import com.freemomo.domain.model.StudyMode
 import com.freemomo.domain.model.StudySessionCard
 import com.freemomo.domain.model.TodayDashboardOverview
+import com.freemomo.domain.model.studyButtonLabel
 import com.freemomo.learning.ActiveStudySessionUiState
 import com.freemomo.learning.LearningViewModel
 import com.freemomo.ui.components.buildHighlightedSentence
@@ -114,6 +116,7 @@ fun StudyTabRootScreen(
             preferUsPronunciation = settings.preferUsPronunciation,
             showReviewIntervals = settings.showReviewIntervals,
             sentenceAudio = settings.sentenceAudio,
+            reviewButtonOrder = settings.orderedReviewButtons,
             onBack = viewModel::exitSession,
             onReveal = viewModel::revealCard,
             onToggleExampleZh = viewModel::toggleExampleChinese,
@@ -135,7 +138,7 @@ fun StudyTabRootScreen(
             ),
             sessionCompleted = session.sessionCompletedBanner,
             onStartMixedSession = {
-                if (dashboard?.let { it.dueReviewsCount == 0 && it.remainingNewWordsToday == 0 &&
+                if (dashboard?.let { minOf(it.dueReviewsCount, it.activeWordbook?.dueReviewWords ?: 0) == 0 && it.remainingNewWordsToday == 0 &&
                         (it.activeWordbook?.unselectedWords ?: 0) > 0 } == true) {
                     onNavigateToWordbooks()
                 } else {
@@ -407,6 +410,7 @@ fun StudySessionCardScreen(
     onToggleFavorite: () -> Unit,
     onMarkMastered: () -> Unit,
     onOpenDetail: (String) -> Unit,
+    reviewButtonOrder: List<ReviewRating> = ReviewRating.entries,
     onSubmitRating: (ReviewRating) -> Unit
 ) {
     val card = sessionState.currentCard ?: return
@@ -435,6 +439,7 @@ fun StudySessionCardScreen(
                         card = card,
                         word = word,
                         progressLabel = progressLabel,
+                        isRelearning = sessionState.isWordbookRelearning,
                         studyMode = studyMode,
                         preferUsPronunciation = preferUsPronunciation,
                         revealed = false,
@@ -482,6 +487,7 @@ fun StudySessionCardScreen(
                             card = card,
                             word = word,
                             progressLabel = progressLabel,
+                            isRelearning = sessionState.isWordbookRelearning,
                             studyMode = studyMode,
                             preferUsPronunciation = preferUsPronunciation,
                             revealed = true,
@@ -670,56 +676,38 @@ fun StudySessionCardScreen(
         }
 
         if (revealed) {
-            val knownLabel = card.ratingPreviews[ReviewRating.KNOWN]?.displayLabel ?: ""
-            val vagueLabel = card.ratingPreviews[ReviewRating.VAGUE]?.displayLabel ?: ""
-            val forgotLabel = card.ratingPreviews[ReviewRating.FORGOT]?.displayLabel ?: ""
-
             Surface(
                 shadowElevation = 2.dp,
                 color = MaterialTheme.colorScheme.surface
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    RatingActionButton(
-                        title = "认识",
-                        subtitle = if (showReviewIntervals) knownLabel else "",
-                        backgroundColor = extColors.feedbackKnown,
-                        darkTheme = extColors.isDark,
-                        modifier = Modifier.weight(1f).testTag("btn_rating_known"),
-                        enabled = !sessionState.isSaving,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSubmitRating(ReviewRating.KNOWN)
+                    reviewButtonOrder.forEach { rating ->
+                        key(rating) {
+                            val backgroundColor = when (rating) {
+                                ReviewRating.KNOWN -> extColors.feedbackKnown
+                                ReviewRating.VAGUE -> extColors.feedbackVague
+                                ReviewRating.FORGOT -> extColors.feedbackForgot
+                            }
+                            RatingActionButton(
+                                title = rating.studyButtonLabel,
+                                subtitle = if (showReviewIntervals) card.ratingPreviews[rating]?.displayLabel.orEmpty() else "",
+                                backgroundColor = backgroundColor,
+                                darkTheme = extColors.isDark,
+                                modifier = Modifier.weight(1f).testTag("btn_rating_${rating.name.lowercase()}"),
+                                enabled = !sessionState.isSaving,
+                                onClick = {
+                                    haptic.performHapticFeedback(
+                                        if (rating == ReviewRating.FORGOT) HapticFeedbackType.LongPress
+                                        else HapticFeedbackType.TextHandleMove
+                                    )
+                                    onSubmitRating(rating)
+                                }
+                            )
                         }
-                    )
-                    RatingActionButton(
-                        title = "模糊",
-                        subtitle = if (showReviewIntervals) vagueLabel else "",
-                        backgroundColor = extColors.feedbackVague,
-                        darkTheme = extColors.isDark,
-                        modifier = Modifier.weight(1f).testTag("btn_rating_vague"),
-                        enabled = !sessionState.isSaving,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSubmitRating(ReviewRating.VAGUE)
-                        }
-                    )
-                    RatingActionButton(
-                        title = "忘记",
-                        subtitle = if (showReviewIntervals) forgotLabel else "",
-                        backgroundColor = extColors.feedbackForgot,
-                        darkTheme = extColors.isDark,
-                        modifier = Modifier.weight(1f).testTag("btn_rating_forgot"),
-                        enabled = !sessionState.isSaving,
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onSubmitRating(ReviewRating.FORGOT)
-                        }
-                    )
+                    }
                 }
             }
         }
@@ -731,6 +719,7 @@ private fun StudyCardHeader(
     card: StudySessionCard,
     word: com.freemomo.domain.model.VocabularyWord,
     progressLabel: String,
+    isRelearning: Boolean,
     studyMode: StudyMode,
     preferUsPronunciation: Boolean,
     revealed: Boolean,
@@ -782,14 +771,6 @@ private fun StudyCardHeader(
                 fontSize = 15.sp,
                 color = extColors.headerForeground.copy(alpha = 0.76f)
             )
-            if (card.intraSessionAttempts > 0) {
-                Text(
-                    text = " · ${card.intraSessionAttempts}",
-                    fontSize = 13.sp,
-                    color = extColors.headerForeground.copy(alpha = 0.70f),
-                    modifier = Modifier.padding(start = 4.dp)
-                )
-            }
             Spacer(Modifier.weight(1f))
             Box(
                 modifier = Modifier

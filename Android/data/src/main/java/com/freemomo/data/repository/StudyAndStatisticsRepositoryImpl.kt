@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.freemomo.algorithm.adapter.PersonalMemoryProfiler
 import com.freemomo.algorithm.adapter.SspMmcMemoryEngine
 import com.freemomo.algorithm.model.PersonalMemoryProfile
+import com.freemomo.algorithm.model.ReviewPreferences
 import com.freemomo.algorithm.model.ReviewPriority
 import com.freemomo.algorithm.model.ReviewRating
 import com.freemomo.core.time.StudyDayCalculator
@@ -21,10 +22,13 @@ import com.freemomo.database.dao.SystemMetaDao
 import com.freemomo.database.dao.WordDao
 import com.freemomo.database.dao.WordbookDao
 import com.freemomo.database.entity.DailyStatisticsEntity
+import com.freemomo.database.entity.DailyReinforcementEntity
 import com.freemomo.database.entity.LearningRecordEntity
+import com.freemomo.database.entity.MemoryStateEntity
 import com.freemomo.database.entity.MistakeWordEntity
 import com.freemomo.database.entity.ReviewRecordEntity
 import com.freemomo.database.entity.SyncChangeLogEntity
+import com.freemomo.database.entity.WordEntity
 import com.freemomo.domain.model.DailyStatPoint
 import com.freemomo.domain.model.PersistenceDistribution
 import com.freemomo.domain.model.StatisticsBundle
@@ -35,9 +39,14 @@ import com.freemomo.domain.repository.StatisticsRepository
 import com.freemomo.domain.repository.StudyRepository
 import com.freemomo.domain.repository.WordReviewLogItem
 import com.freemomo.domain.repository.WordbookRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import java.time.Instant
@@ -93,9 +102,7 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
             combine(
                 collectionDao.observeFavorites(), collectionDao.observeActiveMistakes(), wordbookDao.observePlannedWordCount()
             ) { favorites, mistakes, planned -> Triple(favorites.size, mistakes.size, planned) }
-                .combine(wordbookDao.observePendingWordCount()) { counts, pending -> counts to pending }
-        ) { settings, books, states, allDaily, (counts, pending) ->
-            val (favCount, mistakeCount, plannedCount) = counts
+        ) { settings, books, states, allDaily, (favCount, mistakeCount, plannedCount) ->
             val now = Instant.now()
             val todayDate = StudyDayCalculator.logicalDate(now, settings.dayRolloverHour)
             val todayKey = todayDate.toString()
@@ -112,6 +119,7 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
             val reviewedToday = todayStats?.reviewWordsCount ?: 0
             val allowedReviews = if (settings.unlimitedDailyReviews) dueCount else
                 dueCount.coerceAtMost((settings.maxDailyReviews - reviewedToday).coerceAtLeast(0))
+            val pending = activeBook?.pendingSelectedWords ?: 0
             val newSlots = settings.unfilledNewWordSlots(studiedNewToday, reviewedToday, allowedReviews, pending)
                 .coerceAtMost(activeBook?.takeIf { it.id == settings.activeWordbookId }?.unselectedWords ?: 0)
 
@@ -146,11 +154,62 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
             )
         }
 
+    override fun observePendingNewWordIds(wordbookId: String?): Flow<List<String>> =
+        wordbookDao.observePendingWordIds(wordbookId).distinctUntilChanged()
+
+    override suspend fun buildPendingNewWordCards(wordIds: Set<String>, wordbookId: String?): List<StudySessionCard> {
+        if (wordIds.isEmpty()) return emptyList()
+        val now = Instant.now()
+        return newWordCards(
+            wordbookDao.getPendingWords(wordbookId).filter { it.id in wordIds },
+            collectionDao.getAllFavorites().mapTo(HashSet()) { it.wordId },
+            collectionDao.getActiveMistakes().mapTo(HashSet()) { it.wordId },
+            now,
+            settingsRepository.getSettings().toReviewPreferences()
+        )
+    }
+
+    override suspend fun buildWordbookRelearningQueue(wordbookId: String, random: Boolean): List<StudySessionCard> {
+        val words = wordbookDao.getWordsForBook(wordbookId)
+        val states = words.map { it.id }.chunked(900)
+            .flatMap { memoryDao.getMemoryStatesByIds(it) }.associateBy { it.wordId }
+        val favorites = collectionDao.getAllFavorites().mapTo(HashSet()) { it.wordId }
+        val mistakes = collectionDao.getActiveMistakes().mapTo(HashSet()) { it.wordId }
+        val now = Instant.now()
+        val prefs = settingsRepository.getSettings().toReviewPreferences()
+        val orderedWords = if (random) words.shuffled() else words
+        return withContext(Dispatchers.Default) {
+            orderedWords.map { word ->
+                currentCoroutineContext().ensureActive()
+                buildStudyCard(word, states[word.id], favorites, mistakes, now, prefs)
+            }
+        }
+    }
+
+    override suspend fun getStudiedWordIds(
+        wordbookId: String?,
+        includeNewWords: Boolean,
+        includeReviews: Boolean,
+        now: Instant
+    ): Set<String> {
+        val rolloverHour = settingsRepository.getSettings().dayRolloverHour
+        val day = StudyDayCalculator.logicalDate(now, rolloverHour)
+        val todayStart = StudyDayCalculator.startOfStudyDay(day, rolloverHour)
+        val todayEnd = StudyDayCalculator.endOfStudyDay(day, rolloverHour)
+        val completed = studyRecordDao.getStudiedWordIds(
+            day.toString(), todayStart.toEpochMilli(), todayEnd.toEpochMilli(), wordbookId,
+            includeNewWords, includeReviews
+        ).toMutableSet()
+        completed.removeAll(database.dailyReinforcementDao().getPendingWordIds(day.toString(), wordbookId))
+        return completed
+    }
+
     override suspend fun buildStudySessionQueue(
         includeNewWords: Boolean,
         includeDueReviews: Boolean,
         mistakeBookOnly: Boolean,
-        now: Instant
+        now: Instant,
+        wordbookId: String?
     ): List<StudySessionCard> {
         wordbookRepository.ensureBuiltInWordbooksSeeded()
         val settings = settingsRepository.getSettings()
@@ -181,7 +240,12 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
 
         // 1. Due review cards ordered by user's selected ReviewPriority
         val dueReviewCards = if (includeDueReviews) {
-            val rawDue = memoryDao.getDueMemoryStates(endOfTodayMs)
+            val rawDue = memoryDao.getDueMemoryStates(endOfTodayMs).let { due ->
+                if (wordbookId == null) due else {
+                    val bookWords = wordbookDao.getCrossRefsForBook(wordbookId).mapTo(HashSet()) { it.wordId }
+                    due.filter { it.wordId in bookWords }
+                }
+            }
             val orderedDue = when (settings.reviewPriority) {
                 ReviewPriority.LOWEST_RECALL_FIRST -> rawDue.sortedBy {
                     memoryEngine.estimateRecall(it.toAlgorithmState(), now).recallProbability
@@ -210,22 +274,71 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
             emptyList()
         }
 
-        // New words remain in the user's plan even when a different book is active.
         val newWordCards = if (includeNewWords) {
-            wordbookDao.getPendingWords().map { wordEntity ->
-                val algoState = memoryEngine.initialize(wordEntity.toDomain().toAlgorithmWord())
-                val snap = EntityMappers.buildSnapshot(wordEntity, null, wordEntity.id in favIds, wordEntity.id in mistakeIds, now)
-                StudySessionCard(
-                    snapshot = snap,
-                    isNewWord = true,
-                    ratingPreviews = memoryEngine.previewAllRatings(algoState, now, prefs)
-                )
-            }
+            newWordCards(wordbookDao.getPendingWords(wordbookId), favIds, mistakeIds, now, prefs)
         } else {
             emptyList()
         }
 
-        return dueReviewCards + newWordCards
+        val baseQueue = dueReviewCards + newWordCards
+        val queuedIds = baseQueue.mapTo(HashSet()) { it.snapshot.word.id }
+        val reinforcementCards = database.dailyReinforcementDao()
+            .getPending(todayKey, wordbookId)
+            .filterNot { it.wordId in queuedIds }
+            .mapNotNull { pending ->
+                val word = wordDao.getWordById(pending.wordId) ?: return@mapNotNull null
+                val state = memoryDao.getMemoryState(pending.wordId)
+                val algorithmState = state?.toAlgorithmState()
+                    ?: memoryEngine.initialize(word.toDomain().toAlgorithmWord())
+                StudySessionCard(
+                    snapshot = EntityMappers.buildSnapshot(
+                        wordEntity = word,
+                        stateEntity = state,
+                        isFavorite = pending.wordId in favIds,
+                        isMistake = pending.wordId in mistakeIds,
+                        now = now
+                    ),
+                    isNewWord = pending.isNewWord,
+                    intraSessionAttempts = pending.repeatCount,
+                    firstSessionRating = ReviewRating.valueOf(pending.firstRating),
+                    ratingPreviews = memoryEngine.previewAllRatings(algorithmState, now, prefs)
+                ) to pending.delayCards
+            }
+        val queueWithReinforcements = baseQueue.toMutableList()
+        reinforcementCards.forEach { (card, delayCards) ->
+            val insertionIndex = (delayCards - 1).coerceIn(0, queueWithReinforcements.size)
+            queueWithReinforcements.add(insertionIndex, card)
+        }
+        return queueWithReinforcements
+    }
+
+    private suspend fun newWordCards(
+        words: List<WordEntity>,
+        favoriteIds: Set<String>,
+        mistakeIds: Set<String>,
+        now: Instant,
+        preferences: ReviewPreferences
+    ): List<StudySessionCard> = withContext(Dispatchers.Default) {
+        words.map { word ->
+            currentCoroutineContext().ensureActive()
+            buildStudyCard(word, null, favoriteIds, mistakeIds, now, preferences)
+        }
+    }
+
+    private fun buildStudyCard(
+        word: WordEntity,
+        memoryState: MemoryStateEntity?,
+        favoriteIds: Set<String>,
+        mistakeIds: Set<String>,
+        now: Instant,
+        preferences: ReviewPreferences
+    ): StudySessionCard {
+        val state = memoryState?.toAlgorithmState() ?: memoryEngine.initialize(word.toDomain().toAlgorithmWord())
+        return StudySessionCard(
+            snapshot = EntityMappers.buildSnapshot(word, memoryState, word.id in favoriteIds, word.id in mistakeIds, now),
+            isNewWord = memoryState == null,
+            ratingPreviews = memoryEngine.previewAllRatings(state, now, preferences)
+        )
     }
 
     override suspend fun submitCardFeedback(
@@ -414,6 +527,22 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
                         firstSessionRating = rating,
                         ratingPreviews = memoryEngine.previewAllRatings(updatedAlgoState, reviewedAt, prefs)
                     )
+                    database.dailyReinforcementDao().upsert(
+                        DailyReinforcementEntity(
+                            wordId = wordId,
+                            studyDay = studyDay,
+                            wordbookId = wordbookDao.getBookIdForWord(wordId, settings.activeWordbookId),
+                            firstRating = rating.name,
+                            isNewWord = card.isNewWord,
+                            repeatCount = 1,
+                            delayCards = if (rating == ReviewRating.FORGOT) 3 else 5,
+                            knownPreview = card.ratingPreviews[ReviewRating.KNOWN]?.displayLabel.orEmpty(),
+                            vaguePreview = card.ratingPreviews[ReviewRating.VAGUE]?.displayLabel.orEmpty(),
+                            forgotPreview = card.ratingPreviews[ReviewRating.FORGOT]?.displayLabel.orEmpty(),
+                            firstResponseAtEpochMs = nowMs,
+                            updatedAtEpochMs = nowMs
+                        )
+                    )
                 }
             } else {
                 // Intra-session reinforcement attempt: log study duration, keep re-queuing until user hits KNOWN
@@ -428,6 +557,21 @@ class StudyAndStatisticsRepositoryImpl @Inject constructor(
                 }
                 if (needsReinforcement(rating, card.intraSessionAttempts, settings.allowVagueCompletion)) {
                     requeueCard = card.copy(intraSessionAttempts = card.intraSessionAttempts + 1)
+                    database.dailyReinforcementDao().get(wordId, studyDay)?.let { pending ->
+                        database.dailyReinforcementDao().upsert(
+                            pending.copy(
+                                repeatCount = card.intraSessionAttempts + 1,
+                                delayCards = if (rating == ReviewRating.FORGOT) 3 else 5,
+                                updatedAtEpochMs = nowMs
+                            )
+                        )
+                    }
+                } else {
+                    database.dailyReinforcementDao().get(wordId, studyDay)?.let { pending ->
+                        database.dailyReinforcementDao().upsert(
+                            pending.copy(isComplete = true, updatedAtEpochMs = nowMs)
+                        )
+                    }
                 }
             }
         }

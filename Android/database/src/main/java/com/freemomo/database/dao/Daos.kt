@@ -9,6 +9,7 @@ import androidx.room.Upsert
 import androidx.room.Update
 import com.freemomo.database.entity.BackupMetadataEntity
 import com.freemomo.database.entity.DailyStatisticsEntity
+import com.freemomo.database.entity.DailyReinforcementEntity
 import com.freemomo.database.entity.FavoriteWordEntity
 import com.freemomo.database.entity.LearningRecordEntity
 import com.freemomo.database.entity.MemoryStateEntity
@@ -96,9 +97,13 @@ data class WordChoiceRow(
     val dueAt: Long?
 )
 
-private const val PENDING_WORD_COUNT = """
-    SELECT COUNT(*) FROM selected_words s JOIN words w ON s.wordId = w.id
-    LEFT JOIN memory_states m ON m.wordId = w.id WHERE m.wordId IS NULL
+private const val PENDING_WORDS = """
+    FROM selected_words s JOIN words w ON s.wordId = w.id
+    LEFT JOIN memory_states m ON w.id = m.wordId
+    WHERE m.wordId IS NULL
+      AND (:bookId IS NULL OR EXISTS (
+          SELECT 1 FROM wordbook_words bw WHERE bw.wordbookId = :bookId AND bw.wordId = w.id
+      ))
 """
 
 @Dao
@@ -160,11 +165,8 @@ interface WordbookDao {
     """)
     suspend fun getUnselectedWordIds(bookId: String): List<String>
 
-    @Query(PENDING_WORD_COUNT)
-    fun observePendingWordCount(): Flow<Int>
-
-    @Query(PENDING_WORD_COUNT)
-    suspend fun countPendingWords(): Int
+    @Query("SELECT COUNT(*) " + PENDING_WORDS)
+    suspend fun countPendingWords(bookId: String? = null): Int
 
     @Query("""
         SELECT COALESCE(
@@ -217,15 +219,23 @@ interface WordbookDao {
     )
     suspend fun getWordsForBook(wordbookId: String): List<WordEntity>
 
-    @Query(
-        """
-        SELECT w.* FROM selected_words s JOIN words w ON w.id = s.wordId
-        LEFT JOIN memory_states ms ON w.id = ms.wordId
-        WHERE ms.wordId IS NULL
-        ORDER BY s.rowid
-        """
-    )
-    suspend fun getPendingWords(): List<WordEntity>
+    @Query("SELECT w.* " + PENDING_WORDS + " ORDER BY s.rowid")
+    suspend fun getPendingWords(bookId: String? = null): List<WordEntity>
+
+    @Query("SELECT w.id " + PENDING_WORDS + " ORDER BY s.rowid")
+    fun observePendingWordIds(bookId: String?): Flow<List<String>>
+
+    @Query("""
+        SELECT w.id FROM wordbook_words bw JOIN words w ON w.id = bw.wordId
+        JOIN selected_words s ON w.id = s.wordId
+        LEFT JOIN memory_states m ON w.id = m.wordId
+        WHERE bw.wordbookId = :bookId AND m.wordId IS NULL
+        ORDER BY bw.sortOrder, w.word, w.id
+    """)
+    suspend fun getPendingWordIdsInBookOrder(bookId: String): List<String>
+
+    @Query("DELETE FROM selected_words WHERE wordId IN (SELECT w.id " + PENDING_WORDS + ")")
+    suspend fun clearPendingSelections(bookId: String)
 
     @Query("DELETE FROM wordbook_words WHERE wordbookId = :wordbookId")
     suspend fun deleteCrossRefsForBook(wordbookId: String)
@@ -251,6 +261,9 @@ interface MemoryDao {
 
     @Query("SELECT * FROM memory_states")
     suspend fun getAllMemoryStates(): List<MemoryStateEntity>
+
+    @Query("SELECT * FROM memory_states WHERE wordId IN (:wordIds)")
+    suspend fun getMemoryStatesByIds(wordIds: List<String>): List<MemoryStateEntity>
 
     @Query("SELECT * FROM memory_states WHERE wordId = :wordId LIMIT 1")
     suspend fun getMemoryState(wordId: String): MemoryStateEntity?
@@ -307,6 +320,36 @@ interface StudyRecordDao {
 
     @Query("SELECT * FROM learning_records ORDER BY learnedAtEpochMs ASC")
     suspend fun getAllLearningRecords(): List<LearningRecordEntity>
+
+    @Query("""
+        WITH learned_today AS (
+            SELECT wordId FROM learning_records WHERE studyDay = :studyDay
+            UNION
+            SELECT wordId FROM memory_states
+            WHERE firstLearnedAtEpochMs >= :dayStartMs AND firstLearnedAtEpochMs <= :dayEndMs
+        ), reviewed_today AS (
+            SELECT wordId FROM review_records WHERE studyDay = :studyDay
+            UNION
+            SELECT wordId FROM memory_states WHERE isMastered = 1
+                AND lastReviewedAtEpochMs >= :dayStartMs AND lastReviewedAtEpochMs <= :dayEndMs
+        ), completed AS (
+            SELECT wordId FROM learned_today WHERE :includeNewWords
+            UNION
+            SELECT wordId FROM reviewed_today WHERE :includeReviews
+                AND wordId NOT IN (SELECT wordId FROM learned_today)
+        )
+        SELECT wordId FROM completed WHERE :bookId IS NULL OR EXISTS (
+            SELECT 1 FROM wordbook_words bw WHERE bw.wordbookId = :bookId AND bw.wordId = completed.wordId
+        )
+    """)
+    suspend fun getStudiedWordIds(
+        studyDay: String,
+        dayStartMs: Long,
+        dayEndMs: Long,
+        bookId: String?,
+        includeNewWords: Boolean,
+        includeReviews: Boolean
+    ): List<String>
 
     @Query("SELECT COUNT(*) FROM review_records")
     suspend fun countReviewRecords(): Int
@@ -406,4 +449,38 @@ interface SystemMetaDao {
 
     @Query("UPDATE sync_change_logs SET synced = 1 WHERE eventId IN (:eventIds)")
     suspend fun markLogsSynced(eventIds: List<String>)
+}
+
+
+@Dao
+interface DailyReinforcementDao {
+    @Query("SELECT * FROM daily_reinforcements WHERE wordId = :wordId AND studyDay = :studyDay LIMIT 1")
+    suspend fun get(wordId: String, studyDay: String): DailyReinforcementEntity?
+
+    @Query("""
+        SELECT * FROM daily_reinforcements
+        WHERE studyDay = :studyDay AND isComplete = 0
+          AND (:bookId IS NULL OR wordbookId = :bookId)
+        ORDER BY firstResponseAtEpochMs, wordId
+    """)
+    suspend fun getPending(studyDay: String, bookId: String?): List<DailyReinforcementEntity>
+
+    @Query("""
+        SELECT wordId FROM daily_reinforcements
+        WHERE studyDay = :studyDay AND isComplete = 0
+          AND (:bookId IS NULL OR wordbookId = :bookId)
+    """)
+    suspend fun getPendingWordIds(studyDay: String, bookId: String?): List<String>
+
+    @Query("SELECT * FROM daily_reinforcements")
+    suspend fun getAll(): List<DailyReinforcementEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: DailyReinforcementEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(entities: List<DailyReinforcementEntity>)
+
+    @Query("DELETE FROM daily_reinforcements")
+    suspend fun clear()
 }

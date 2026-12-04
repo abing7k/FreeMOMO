@@ -261,6 +261,13 @@ fun FreeMomoAppShell() {
                                 launchSingleTop = true
                             }
                             learningViewModel.startSession(includeNewWords = true, includeDueReviews = false)
+                        },
+                        onRelearnBook = { bookId, random ->
+                            navController.navigate(FreeMomoRoutes.TAB_STUDY) {
+                                popUpTo(navController.graph.findStartDestination().id)
+                                launchSingleTop = true
+                            }
+                            learningViewModel.relearnWordbook(bookId, random)
                         }
                     )
                 }

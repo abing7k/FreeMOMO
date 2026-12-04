@@ -92,6 +92,7 @@ import com.freemomo.core.time.StudyDayCalculator
 import java.time.Instant
 import com.freemomo.domain.model.WordbookImportFormat
 import com.freemomo.domain.model.WordbookImportPreview
+import com.freemomo.ui.components.ChoiceRow
 import com.freemomo.ui.components.buildHighlightedSentence
 import com.freemomo.ui.theme.LocalFreeMomoColors
 import com.freemomo.wordbook.WordbookViewModel
@@ -110,6 +111,7 @@ fun WordbookHubScreen(
     averageNewWords: Double,
     onStartReview: () -> Unit,
     onStartNew: () -> Unit,
+    onRelearnBook: (String, Boolean) -> Unit,
     onOpenWordDetail: (String) -> Unit
 ) {
     val books by viewModel.wordbooks.collectAsStateWithLifecycle()
@@ -123,10 +125,10 @@ fun WordbookHubScreen(
     var showActions by remember { mutableStateOf(false) }
     var catalogBookId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectionBookId by rememberSaveable { mutableStateOf<String?>(null) }
-    var showSelectedWords by rememberSaveable { mutableStateOf(false) }
+    var selectedWordsFilter by rememberSaveable { mutableStateOf<WordSelectionFilter?>(null) }
     val libraryScroll = rememberLazyListState()
     var addWords by rememberSaveable { mutableStateOf(false) }
-    var autoOptions by rememberSaveable { mutableStateOf(false) }
+    var relearnBookId by rememberSaveable { mutableStateOf<String?>(null) }
     var showQuotaDialog by remember { mutableStateOf(false) }
     var showTextImportDialog by remember { mutableStateOf(false) }
     var showAddWordDialog by remember { mutableStateOf(false) }
@@ -183,17 +185,18 @@ fun WordbookHubScreen(
         }
         return
     }
-    if (showSelectedWords || selectionBook != null) {
+    if (selectedWordsFilter != null || selectionBook != null) {
         androidx.compose.runtime.key(selectionBook?.id) {
             WordSelectionScreen(
                 book = selectionBook,
-                initialFilter = if (showSelectedWords) WordSelectionFilter.SELECTED else WordSelectionFilter.UNSELECTED,
+                initialFilter = selectedWordsFilter ?: WordSelectionFilter.UNSELECTED,
                 todaySelectionLimit = newWordSlots,
                 dayRolloverHour = settings.dayRolloverHour,
+                activeWordbookId = settings.activeWordbookId,
                 viewModel = viewModel,
                 onOpenWordDetail = onOpenWordDetail,
                 onBack = {
-                    showSelectedWords = false
+                    selectedWordsFilter = null
                     selectionBookId = null
                 }
             )
@@ -201,15 +204,19 @@ fun WordbookHubScreen(
         return
     }
     if (addWords && activeBook != null) {
+        var random by rememberSaveable(activeBook.id) { mutableStateOf(settings.randomAutoSelection) }
         AlertDialog(
             onDismissRequest = { addWords = false },
-            title = { Text("添加新单词") },
+            title = { Text("添加新词") },
             text = {
-                Column {
-                    Text("在《${activeBook.name}》选择 $newWordSlots 个新单词加入记忆计划？")
-                    TextButton(onClick = { autoOptions = true }) {
-                        Text("设置自动选词方式")
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        if (newWordSlots > 0) "从《${activeBook.name}》自动选入 $newWordSlots 个新词。"
+                        else "当前没有可自动加入的新词。可以调整这本书的待新学顺序。"
+                    )
+                    ChoiceRow(
+                        listOf(false, true), random, { if (it) "随机" else "按词书顺序" }
+                    ) { random = it }
                 }
             },
             dismissButton = {
@@ -220,26 +227,13 @@ fun WordbookHubScreen(
             },
             confirmButton = {
                 TextButton(
-                    enabled = newWordSlots > 0,
+                    enabled = newWordSlots > 0 || remainingNewCount > 0,
                     onClick = {
                         addWords = false
-                        viewModel.automaticallySelectWords(activeBook.id) {}
+                        viewModel.automaticallySelectWords(activeBook.id, random) {}
                     }
-                ) { Text("自动选词") }
+                ) { Text(if (newWordSlots > 0) "自动选词" else "应用顺序") }
             }
-        )
-    }
-    if (autoOptions) {
-        AlertDialog(
-            onDismissRequest = { autoOptions = false },
-            title = { Text("自动选词方式") },
-            text = {
-                com.freemomo.ui.components.ChoiceRow(
-                    listOf(false, true), settings.randomAutoSelection,
-                    { if (it) "随机" else "按词书顺序" }, viewModel::setRandomAutoSelection
-                )
-            },
-            confirmButton = { TextButton(onClick = { autoOptions = false }) { Text("完成") } }
         )
     }
 
@@ -411,7 +405,7 @@ fun WordbookHubScreen(
                                 }
                                 Row(
                                     modifier = Modifier.fillMaxWidth()
-                                        .clickable { showSelectedWords = true }
+                                        .clickable { selectedWordsFilter = WordSelectionFilter.SELECTED }
                                         .padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -526,6 +520,12 @@ fun WordbookHubScreen(
                                                     viewModel.selectActiveWordbook(book.id)
                                                 }
                                             )
+                                            if (isSelected) {
+                                                DropdownMenuItem(text = { Text("重背此书") }, enabled = book.totalWords > 0, onClick = {
+                                                    bookMenu = false
+                                                    relearnBookId = book.id
+                                                })
+                                            }
                                             if (!book.isBuiltIn) {
                                                 DropdownMenuItem(text = { Text("删除词书") }, onClick = {
                                                     bookMenu = false
@@ -541,6 +541,27 @@ fun WordbookHubScreen(
                 }
             }
         }
+    }
+
+    activeBook?.takeIf { it.id == relearnBookId }?.let { book ->
+        var random by rememberSaveable(book.id) { mutableStateOf(settings.randomAutoSelection) }
+        AlertDialog(
+            onDismissRequest = { relearnBookId = null },
+            title = { Text("重背此书") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("重新背《${book.name}》全书 ${book.totalWords} 个词。答题会更新复习计划，并保留之前的学习记录。")
+                    ChoiceRow(listOf(false, true), random, { if (it) "随机" else "按词书顺序" }) { random = it }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    relearnBookId = null
+                    onRelearnBook(book.id, random)
+                }) { Text("开始重背") }
+            },
+            dismissButton = { TextButton(onClick = { relearnBookId = null }) { Text("取消") } }
+        )
     }
 
     if (showQuotaDialog) {
@@ -827,6 +848,7 @@ private fun WordSelectionScreen(
     initialFilter: WordSelectionFilter,
     todaySelectionLimit: Int,
     dayRolloverHour: Int,
+    activeWordbookId: String,
     viewModel: WordbookViewModel,
     onOpenWordDetail: (String) -> Unit,
     onBack: () -> Unit
@@ -862,8 +884,13 @@ private fun WordSelectionScreen(
     val todayEnd = StudyDayCalculator.endOfStudyDay(
         StudyDayCalculator.logicalDate(now, dayRolloverHour), dayRolloverHour
     ).toEpochMilli()
-    val visible = remember(words, filter, todayEnd, query, chapter, bookId) {
-        words.filter { item ->
+    val showPendingOrder = bookId == null && filter == WordSelectionFilter.PENDING
+    val pendingIds = if (showPendingOrder) {
+        val pendingFlow = remember(viewModel, activeWordbookId) { viewModel.observePendingWordIds(activeWordbookId) }
+        pendingFlow.collectAsStateWithLifecycle(initialValue = emptyList()).value
+    } else emptyList()
+    val visible = remember(words, filter, todayEnd, query, chapter, bookId, pendingIds) {
+        val filtered = words.filter { item ->
             (chapter == null || item.chapter == chapter) &&
                 (query.isBlank() || item.word.contains(query.trim(), true) || item.definition.contains(query.trim(), true)) &&
                 when (filter) {
@@ -878,6 +905,10 @@ private fun WordSelectionScreen(
                     WordSelectionFilter.UNSELECTED -> !item.isSelected
                 }
         }
+        if (showPendingOrder) {
+            val byId = filtered.associateBy { it.wordId }
+            pendingIds.mapNotNull(byId::get)
+        } else filtered
     }
     val chapters = remember(words) { words.map { it.chapter }.distinct() }
     val groups = remember(visible, bookId, chapters.size) {
@@ -924,7 +955,11 @@ private fun WordSelectionScreen(
             TopAppBar(
                 title = {
                     if (search) TextField(query, { query = it }, singleLine = true, placeholder = { Text("搜索本词表") })
-                    else Text(book?.name ?: "已选单词", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    else Text(
+                        book?.name ?: if (showPendingOrder) "待新学单词" else "已选单词",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 },
                 navigationIcon = {
                     IconButton(onClick = requestBack) {

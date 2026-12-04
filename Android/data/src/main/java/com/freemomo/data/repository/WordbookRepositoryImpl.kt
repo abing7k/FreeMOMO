@@ -121,7 +121,7 @@ class WordbookRepositoryImpl @Inject constructor(
             addSelections(wordIds.filter { it in eligible })
         }
 
-    override suspend fun autoSelectNewWords(bookId: String, now: Instant): Int =
+    override suspend fun autoSelectNewWords(bookId: String, now: Instant, random: Boolean?): Int =
         database.withTransaction {
             val settings = settingsRepository.getSettings()
             requireActiveBook(bookId, settings.activeWordbookId)
@@ -131,10 +131,22 @@ class WordbookRepositoryImpl @Inject constructor(
             val scheduledReviews = if (settings.unlimitedDailyReviews) due else
                 due.coerceAtMost((settings.maxDailyReviews - (stats?.reviewWordsCount ?: 0)).coerceAtLeast(0))
             val slots = settings.unfilledNewWordSlots(
-                stats?.newWordsCount ?: 0, stats?.reviewWordsCount ?: 0, scheduledReviews, wordbookDao.countPendingWords()
+                stats?.newWordsCount ?: 0, stats?.reviewWordsCount ?: 0, scheduledReviews, wordbookDao.countPendingWords(bookId)
             )
+            val useRandom = random ?: settings.randomAutoSelection
             val eligible = wordbookDao.getUnselectedWordIds(bookId)
-            addSelections((if (settings.randomAutoSelection) eligible.shuffled() else eligible).take(slots))
+            val added = addSelections((if (useRandom) eligible.shuffled() else eligible).take(slots))
+            if (random != null) {
+                val pending = wordbookDao.getPendingWordIdsInBookOrder(bookId)
+                if (pending.size > 1) {
+                    wordbookDao.clearPendingSelections(bookId)
+                    addSelections(if (useRandom) pending.shuffled() else pending)
+                }
+                if (settings.randomAutoSelection != useRandom) {
+                    settingsRepository.updateSettings { it.copy(randomAutoSelection = useRandom) }
+                }
+            }
+            added
         }
 
     private suspend fun requireActiveBook(bookId: String, activeBookId: String) {

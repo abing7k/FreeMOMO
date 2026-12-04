@@ -3,6 +3,7 @@ package com.freemomo.backup
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.freemomo.algorithm.model.ReviewRating
 import com.freemomo.database.FreeMomoDatabase
 import com.freemomo.database.entity.DailyStatisticsEntity
 import com.freemomo.database.entity.FavoriteWordEntity
@@ -72,6 +73,8 @@ class BackupAndRestoreTest {
                 wordAutoPlayOverride = false,
                 autoPlayExampleAudio = true,
                 malePronunciation = true,
+                googleOnlinePronunciation = true,
+                reviewButtonOrder = listOf(ReviewRating.FORGOT, ReviewRating.KNOWN, ReviewRating.VAGUE),
                 combinedDailyGoal = true,
                 randomAutoSelection = true
             )
@@ -178,6 +181,8 @@ class BackupAndRestoreTest {
         assertEquals(false, db.systemMetaDao().getUserSettings()?.wordAutoPlayOverride)
         assertTrue(db.systemMetaDao().getUserSettings()?.autoPlayExampleAudio == true)
         assertTrue(db.systemMetaDao().getUserSettings()?.malePronunciation == true)
+        assertTrue(db.systemMetaDao().getUserSettings()?.googleOnlinePronunciation == true)
+        assertEquals("FORGOT,KNOWN,VAGUE", db.systemMetaDao().getUserSettings()?.reviewButtonOrder)
         assertTrue(db.systemMetaDao().getUserSettings()?.combinedDailyGoal == true)
         assertTrue(db.systemMetaDao().getUserSettings()?.randomAutoSelection == true)
         assertEquals(listOf(SelectedWordEntity("w_snapshot")), db.wordbookDao().getSelections())

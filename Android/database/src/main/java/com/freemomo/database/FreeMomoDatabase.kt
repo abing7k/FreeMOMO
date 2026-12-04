@@ -7,6 +7,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.freemomo.database.dao.CollectionDao
+import com.freemomo.database.dao.DailyReinforcementDao
 import com.freemomo.database.dao.MemoryDao
 import com.freemomo.database.dao.StudyRecordDao
 import com.freemomo.database.dao.SystemMetaDao
@@ -14,6 +15,7 @@ import com.freemomo.database.dao.WordDao
 import com.freemomo.database.dao.WordbookDao
 import com.freemomo.database.entity.BackupMetadataEntity
 import com.freemomo.database.entity.DailyStatisticsEntity
+import com.freemomo.database.entity.DailyReinforcementEntity
 import com.freemomo.database.entity.FavoriteWordEntity
 import com.freemomo.database.entity.LearningRecordEntity
 import com.freemomo.database.entity.MemoryStateEntity
@@ -37,12 +39,13 @@ import com.freemomo.database.entity.WordbookWordCrossRef
         FavoriteWordEntity::class,
         MistakeWordEntity::class,
         DailyStatisticsEntity::class,
+        DailyReinforcementEntity::class,
         UserSettingsEntity::class,
         BackupMetadataEntity::class,
         SyncChangeLogEntity::class,
         SelectedWordEntity::class
     ],
-    version = 5,
+    version = 8,
     exportSchema = false
 )
 abstract class FreeMomoDatabase : RoomDatabase() {
@@ -50,6 +53,7 @@ abstract class FreeMomoDatabase : RoomDatabase() {
     abstract fun wordbookDao(): WordbookDao
     abstract fun memoryDao(): MemoryDao
     abstract fun studyRecordDao(): StudyRecordDao
+    abstract fun dailyReinforcementDao(): DailyReinforcementDao
     abstract fun collectionDao(): CollectionDao
     abstract fun systemMetaDao(): SystemMetaDao
 
@@ -130,9 +134,45 @@ abstract class FreeMomoDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_settings ADD COLUMN googleOnlinePronunciation INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_settings ADD COLUMN reviewButtonOrder TEXT NOT NULL DEFAULT 'KNOWN,VAGUE,FORGOT'")
+            }
+        }
+
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS daily_reinforcements (
+                        wordId TEXT NOT NULL,
+                        studyDay TEXT NOT NULL,
+                        wordbookId TEXT NOT NULL,
+                        firstRating TEXT NOT NULL,
+                        isNewWord INTEGER NOT NULL,
+                        repeatCount INTEGER NOT NULL,
+                        delayCards INTEGER NOT NULL,
+                        knownPreview TEXT NOT NULL,
+                        vaguePreview TEXT NOT NULL,
+                        forgotPreview TEXT NOT NULL,
+                        firstResponseAtEpochMs INTEGER NOT NULL,
+                        isComplete INTEGER NOT NULL DEFAULT 0,
+                        updatedAtEpochMs INTEGER NOT NULL,
+                        PRIMARY KEY(wordId, studyDay)
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_daily_reinforcements_studyDay_isComplete_updatedAtEpochMs ON daily_reinforcements(studyDay, isComplete, updatedAtEpochMs)")
+            }
+        }
+
         fun build(context: Context): FreeMomoDatabase =
             Room.databaseBuilder(context, FreeMomoDatabase::class.java, DATABASE_NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                 .build()
     }

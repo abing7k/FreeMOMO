@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.freemomo.algorithm.model.ReviewPriority
+import com.freemomo.algorithm.model.ReviewRating
 import com.freemomo.core.audio.PronunciationAccent
 import com.freemomo.core.audio.PronunciationVoice
 import com.freemomo.core.audio.PronunciationPlayer
@@ -98,8 +99,14 @@ class ProfileAndDataViewModel @Inject constructor(
 
     fun setCombinedDailyGoal(combined: Boolean) = changeSettings { it.copy(combinedDailyGoal = combined) }
     fun setReviewPriority(priority: ReviewPriority) = changeSettings { it.copy(reviewPriority = priority) }
+    fun setReviewButtonOrder(order: List<ReviewRating>) = changeSettings { it.copy(reviewButtonOrder = order) }
     fun setShowIntervals(show: Boolean) = changeSettings { it.copy(showReviewIntervals = show) }
     fun setVagueCompletion(allow: Boolean) = changeSettings { it.copy(allowVagueCompletion = allow) }
+    fun setGoogleOnlinePronunciation(online: Boolean) {
+        pronunciationPlayer.stop()
+        changeSettings { it.copy(googleOnlinePronunciation = online) }
+    }
+
     fun setSpeechRate(rate: Float) = changeSettings { it.copy(speechRate = rate) }
     fun setWordAutoPlay(enabled: Boolean) = changeSettings { it.copy(wordAutoPlayOverride = enabled) }
     fun setExampleAutoPlay(enabled: Boolean) = changeSettings { it.copy(autoPlayExampleAudio = enabled) }
@@ -133,7 +140,8 @@ class ProfileAndDataViewModel @Inject constructor(
             text = "The train will arrive at the central station in ten minutes.",
             voice = PronunciationVoice(
                 if (current.preferUsPronunciation) PronunciationAccent.US else PronunciationAccent.UK,
-                current.malePronunciation
+                current.malePronunciation,
+                current.googleOnlinePronunciation
             ),
             rate = current.speechRate
         )
