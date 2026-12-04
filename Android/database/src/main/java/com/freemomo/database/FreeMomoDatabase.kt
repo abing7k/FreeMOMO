@@ -42,7 +42,7 @@ import com.freemomo.database.entity.WordbookWordCrossRef
         SyncChangeLogEntity::class,
         SelectedWordEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class FreeMomoDatabase : RoomDatabase() {
@@ -122,9 +122,17 @@ abstract class FreeMomoDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_settings ADD COLUMN wordAutoPlayOverride INTEGER")
+                db.execSQL("ALTER TABLE user_settings ADD COLUMN autoPlayExampleAudio INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE user_settings ADD COLUMN malePronunciation INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun build(context: Context): FreeMomoDatabase =
             Room.databaseBuilder(context, FreeMomoDatabase::class.java, DATABASE_NAME)
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                 .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                 .build()
     }

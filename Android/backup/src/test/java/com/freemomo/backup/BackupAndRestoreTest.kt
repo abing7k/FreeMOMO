@@ -69,6 +69,9 @@ class BackupAndRestoreTest {
                 personalMemoryFactor = 1.12,
                 audioBeforeCount = 2,
                 audioAfterCount = 3,
+                wordAutoPlayOverride = false,
+                autoPlayExampleAudio = true,
+                malePronunciation = true,
                 combinedDailyGoal = true,
                 randomAutoSelection = true
             )
@@ -172,6 +175,9 @@ class BackupAndRestoreTest {
         assertEquals(1.12, requireNotNull(db.systemMetaDao().getUserSettings()).personalMemoryFactor, 1e-6)
         assertEquals(2, db.systemMetaDao().getUserSettings()?.audioBeforeCount)
         assertEquals(3, db.systemMetaDao().getUserSettings()?.audioAfterCount)
+        assertEquals(false, db.systemMetaDao().getUserSettings()?.wordAutoPlayOverride)
+        assertTrue(db.systemMetaDao().getUserSettings()?.autoPlayExampleAudio == true)
+        assertTrue(db.systemMetaDao().getUserSettings()?.malePronunciation == true)
         assertTrue(db.systemMetaDao().getUserSettings()?.combinedDailyGoal == true)
         assertTrue(db.systemMetaDao().getUserSettings()?.randomAutoSelection == true)
         assertEquals(listOf(SelectedWordEntity("w_snapshot")), db.wordbookDao().getSelections())

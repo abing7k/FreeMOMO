@@ -1,52 +1,37 @@
 package com.freemomo.core.audio
 
-import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.media.PlaybackParams
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
-import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
-enum class PronunciationAccent(val locale: Locale) {
-    UK(Locale.UK),
-    US(Locale.US)
-}
+data class PronunciationUtterance(val text: String, val repeats: Int = 1)
 
 @Singleton
-class PronunciationPlayer @Inject constructor(
-    @ApplicationContext private val context: Context,
-    private val phonon: PhononSpeechEngine
-) {
-    private data class Request(
-        val text: String,
-        val rate: Float,
-        val repeats: Int
-    )
-
+class PronunciationPlayer @Inject constructor(private val speechEngine: OfflineSpeechEngine) {
     private val main = Handler(Looper.getMainLooper())
     private val attributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_MEDIA)
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
         .build()
-    private var player: MediaPlayer? = null
-    private var generation = 0
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private var synthesis: Job? = null
+    private var playback: Job? = null
     private var prefetch: Job? = null
 
     private val _error = MutableStateFlow<String?>(null)
@@ -60,141 +45,108 @@ class PronunciationPlayer @Inject constructor(
         _error.value = null
     }
 
-    fun prewarm(texts: List<String>, accent: PronunciationAccent) {
-        onMain {
-            prefetch?.cancel()
-            val nextAudio = texts.asSequence()
-                .map(String::trim)
-                .filter(String::isNotBlank)
-                .distinct()
-                .take(MAX_PREFETCH_ITEMS)
-                .toList()
-            if (nextAudio.isEmpty()) return@onMain
-
-            val job = scope.launch(start = CoroutineStart.LAZY) {
-                try {
-                    phonon.prewarm(nextAudio, accent)
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Exception) {
-                    Log.d(TAG, "Speech pre-generation stopped", error)
-                } finally {
-                    if (prefetch === currentCoroutineContext()[Job]) prefetch = null
-                }
+    fun prewarm(texts: List<String>, voice: PronunciationVoice) = onMain {
+        prefetch?.cancel()
+        prefetch = scope.launch {
+            try {
+                speechEngine.prewarm(texts, voice)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.d(TAG, "Speech pre-generation stopped", error)
             }
-            prefetch = job
-            job.start()
         }
     }
 
     fun speak(
         text: String,
-        accent: PronunciationAccent = PronunciationAccent.US,
+        voice: PronunciationVoice,
         rate: Float = 1f,
         repeats: Int = 1
+    ) = speakSequence(listOf(PronunciationUtterance(text, repeats)), voice, rate)
+
+    fun speakSequence(
+        utterances: List<PronunciationUtterance>,
+        voice: PronunciationVoice,
+        rate: Float
     ) {
-        if (text.isBlank() || repeats <= 0) return
+        val queue = utterances.filter { it.text.isNotBlank() && it.repeats > 0 }
+        if (queue.isEmpty()) return
         onMain {
-            stopCurrent()
+            playback?.cancel()
             clearError()
-            val request = Request(text.trim(), rate.coerceIn(0.5f, 2f), repeats.coerceIn(1, 3))
-            synthesizeAndPlay(request, accent, generation)
-        }
-    }
-
-    fun stop() = onMain { stopCurrent() }
-
-    private fun synthesizeAndPlay(request: Request, accent: PronunciationAccent, requestGeneration: Int) {
-        _generating.value = true
-        synthesis = scope.launch {
-            val file = try {
-                phonon.synthesize(request.text, accent)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (error: Exception) {
-                Log.e(TAG, "Phonon synthesis failed", error)
-                null
-            } catch (error: LinkageError) {
-                Log.e(TAG, "LiteRT audio runtime could not load", error)
-                null
-            }
-            if (requestGeneration != generation) return@launch
-            synthesis = null
-            _generating.value = false
-            if (file == null) {
-                _error.value = "Phonon 离线语音合成失败，请重试或检查设备兼容性。"
-            } else {
-                playFile(request, file, requestGeneration)
-            }
-        }
-    }
-
-    private fun playFile(request: Request, file: File, requestGeneration: Int) {
-        val media = MediaPlayer()
-        player = media
-        try {
-            media.setAudioAttributes(attributes)
-            media.setDataSource(file.absolutePath)
-            var played = 1
-            media.setOnPreparedListener {
-                if (player === media && requestGeneration == generation) {
-                    runCatching {
-                        media.playbackParams = media.playbackParams.setSpeed(request.rate)
-                        media.start()
-                        _playing.value = true
-                    }.onFailure { error ->
-                        Log.e(TAG, "Could not start synthesized audio", error)
-                        release(media)
-                        _error.value = "合成语音无法播放，请检查媒体音量。"
+            playback = scope.launch {
+                for (utterance in queue) {
+                    try {
+                        val file = try {
+                            _generating.value = true
+                            checkNotNull(speechEngine.synthesize(utterance.text, voice))
+                        } finally {
+                            _generating.value = false
+                        }
+                        playFile(file, rate.coerceIn(0.5f, 2f), utterance.repeats.coerceIn(1, 3))
+                        Log.d(TAG, "Completed ${voice.id} playback (${utterance.text.length} chars, ${rate}x)")
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        Log.e(TAG, "Offline pronunciation failed", error)
+                        _error.value = "离线语音未能播放，请重试。"
+                    } catch (error: LinkageError) {
+                        Log.e(TAG, "LiteRT audio runtime could not load", error)
+                        _error.value = "当前设备无法加载离线语音模型。"
+                        break
                     }
                 }
             }
-            media.setOnCompletionListener {
-                if (player === media) {
-                    if (played++ < request.repeats) {
-                        media.start()
-                    } else {
-                        release(media)
-                    }
-                }
-            }
-            media.setOnErrorListener { _, _, _ ->
-                if (player === media) {
-                    release(media)
-                    _error.value = "合成语音无法播放，请重试。"
-                }
-                true
-            }
-            media.prepareAsync()
-        } catch (error: Exception) {
-            Log.e(TAG, "Could not prepare synthesized audio", error)
-            release(media)
-            _error.value = "合成语音无法播放，请重试。"
         }
     }
 
-    private fun release(media: MediaPlayer) {
-        if (player === media) player = null
-        _playing.value = false
-        runCatching { media.release() }
-    }
-
-    private fun stopCurrent() {
-        generation++
-        synthesis?.cancel()
-        synthesis = null
+    fun stop() = onMain {
+        playback?.cancel()
         prefetch?.cancel()
-        prefetch = null
-        _generating.value = false
-        player?.let(::release)
+    }
+
+    private suspend fun playFile(file: File, rate: Float, repeats: Int) {
+        val media = MediaPlayer()
+        try {
+            suspendCancellableCoroutine { completion ->
+                var remaining = repeats
+                media.setAudioAttributes(attributes)
+                media.setDataSource(file.absolutePath)
+                media.setOnPreparedListener {
+                    if (completion.isActive) {
+                        runCatching {
+                            media.playbackParams = PlaybackParams().allowDefaults().setSpeed(rate)
+                            media.start()
+                            _playing.value = true
+                        }.onFailure(completion::resumeWithException)
+                    }
+                }
+                media.setOnCompletionListener {
+                    if (completion.isActive) {
+                        if (--remaining == 0) completion.resume(Unit)
+                        else runCatching { media.start() }.onFailure(completion::resumeWithException)
+                    }
+                }
+                media.setOnErrorListener { _, what, extra ->
+                    if (completion.isActive) {
+                        completion.resumeWithException(IllegalStateException("MediaPlayer error $what/$extra"))
+                    }
+                    true
+                }
+                media.prepareAsync()
+            }
+        } finally {
+            _playing.value = false
+            media.release()
+        }
     }
 
     private fun onMain(block: () -> Unit) {
         if (Looper.myLooper() == Looper.getMainLooper()) block() else main.post { block() }
     }
 
-    companion object {
-        private const val TAG = "FreeMomoAudio"
-        private const val MAX_PREFETCH_ITEMS = 6
+    private companion object {
+        const val TAG = "FreeMomoAudio"
     }
 }

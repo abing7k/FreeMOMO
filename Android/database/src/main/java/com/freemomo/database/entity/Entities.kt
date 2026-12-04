@@ -201,6 +201,9 @@ data class UserSettingsEntity(
     @androidx.room.ColumnInfo(defaultValue = "-1") val audioBeforeCount: Int = -1,
     @androidx.room.ColumnInfo(defaultValue = "0") val audioAfterCount: Int = 0,
     @androidx.room.ColumnInfo(defaultValue = "1") val sentenceAudio: Boolean = true,
+    val wordAutoPlayOverride: Boolean? = null,
+    @androidx.room.ColumnInfo(defaultValue = "0") val autoPlayExampleAudio: Boolean = false,
+    @androidx.room.ColumnInfo(defaultValue = "0") val malePronunciation: Boolean = false,
     @androidx.room.ColumnInfo(defaultValue = "0") val randomAutoSelection: Boolean = false,
     val updatedAtEpochMs: Long
 )

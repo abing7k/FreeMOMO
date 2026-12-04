@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -24,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CloudSync
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.SaveAlt
 import androidx.compose.material3.AlertDialog
@@ -46,6 +50,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -64,12 +69,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.freemomo.app.BuildConfig
 import com.freemomo.app.viewmodel.ProfileAndDataViewModel
-import com.freemomo.core.audio.PhononSpeechEngine
 import com.freemomo.domain.model.AppThemeMode
 import com.freemomo.domain.model.StudyMode
 import com.freemomo.ui.components.ChoiceRow
-import com.freemomo.ui.components.MetricPillBadge
-import com.freemomo.ui.components.formatDurationMinutes
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -89,181 +91,92 @@ fun ProfileAndSettingsScreen(
     val context = LocalContext.current
 
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface)
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
             .testTag("profile_settings_screen"),
-        contentPadding = PaddingValues(bottom = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(0.dp)
+        contentPadding = PaddingValues(bottom = 12.dp)
     ) {
-        // Local Learner Profile Card matching Screenshot S05 (Zero Account / Zero Paywall)
         item {
-            Card(
-                shape = RoundedCornerShape(0.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("FreeMOMO 本地学习者", style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            text = "本地学习记录",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ProfileStatCol("${overview?.currentStreakDays ?: 0}/${overview?.maxStreakDays ?: 0}", "连续 / 最长", Modifier.weight(1f))
-                            ProfileStatCol("${overview?.totalCheckInDays ?: 0}", "学习天数", Modifier.weight(1f))
-                            ProfileStatCol(formatDurationMinutes(overview?.totalCumulativeStudyMs ?: 0L), "学习时长", Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
-        }
-
-        item { ProfileSectionDivider() }
-
-        // Core Study Metrics matching Screenshot S05/S06 green pill rows
-        item {
-            Card(
-                shape = RoundedCornerShape(0.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(modifier = Modifier.padding(horizontal = 12.dp)) {
-                    SettingMetricRow("单词容量上限", "∞ 无限制")
-                    HorizontalDivider()
-                    SettingMetricRow("已规划记忆的单词量", "${overview?.totalPlannedWords ?: 0}")
-                    HorizontalDivider()
-                    SettingMetricRow("平均每天新学单词量", "${overview?.avgDailyNewWords ?: 0.0}")
-                    HorizontalDivider()
-                    SettingMetricRow("平均每天复习单词量", "${overview?.avgDailyReviews ?: 0.0}")
-                }
-            }
-        }
-
-        item { ProfileSectionDivider() }
-
-        // Quick Navigation to Data Management (Backup + WebDAV) & Collections
-        item {
-            Card(
-                shape = RoundedCornerShape(0.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(modifier = Modifier.padding(horizontal = 12.dp)) {
-                    NavEntryRow(
-                        title = "数据管理",
-                        subtitle = if (webDav.enabled) "WebDAV 已启用 · ${webDav.lastSyncStatus}" else "纯本地存储模式 · 支持跨设备迁移",
-                        onClick = onOpenDataManagement,
-                        testTag = "row_open_data_management"
-                    )
-                    HorizontalDivider()
-                    NavEntryRow(
-                        title = "我的收藏夹",
-                        subtitle = "已收藏 ${overview?.favoritesCount ?: 0} 词",
-                        onClick = onOpenFavorites
-                    )
-                    HorizontalDivider()
-                    NavEntryRow(
-                        title = "顽固生词本",
-                        subtitle = "待攻克 ${overview?.mistakeWordsCount ?: 0} 词",
-                        onClick = onOpenMistakeBook
-                    )
-                }
-            }
-        }
-
-        item { ProfileSectionDivider() }
-
-        // Theme, Pronunciation, Rollover, and Algorithm Transparency matching Screenshot S06
-        item {
-            Card(
-                shape = RoundedCornerShape(0.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 16.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Text("外观与学习偏好设置", style = MaterialTheme.typography.titleMedium)
-
-                    PreferenceGroup("外观主题") {
-                        ChoiceRow(AppThemeMode.entries, settings.themeMode, { it.label }, viewModel::setThemeMode)
+                    Box(
+                        Modifier.size(60.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(10.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Person, null, Modifier.size(32.dp), MaterialTheme.colorScheme.onPrimaryContainer)
                     }
-                    PreferenceGroup("默认记忆模式") {
-                        ChoiceRow(StudyMode.entries, settings.studyMode, { it.label }, viewModel::setStudyMode)
+                    Text("FreeMOMO 本地学习者", fontSize = 19.sp, fontWeight = FontWeight.Medium)
+                }
+                Spacer(Modifier.height(14.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ProfileStatCol("${overview?.currentStreakDays ?: 0}/${overview?.maxStreakDays ?: 0}", "连续签到/最大连", Modifier.weight(1f))
+                        ProfileStatDivider()
+                        ProfileStatCol("${overview?.totalCheckInDays ?: 0}", "累计签到", Modifier.weight(1f))
+                        ProfileStatDivider()
+                        val minutes = ((overview?.totalCumulativeStudyMs ?: 0L) / 60_000).coerceAtLeast(0)
+                        ProfileStatCol("%d:%02d".format(Locale.ROOT, minutes / 60, minutes % 60), "累计学习小时", Modifier.weight(1f))
                     }
-                    PreferenceGroup("每日刷新时间（凌晨跨日）") {
-                        ChoiceRow(
-                            options = listOf(0, 2, 4),
-                            selectedOption = settings.dayRolloverHour,
-                            label = { "0$it:00" },
-                            onSelect = viewModel::setRolloverHour
-                        )
-                    }
-
-                    HorizontalDivider()
-                    NavEntryRow(
-                        title = "发音设置",
-                        subtitle = "${PhononSpeechEngine.DISPLAY_NAME} · 离线 AI 单词与例句发音",
-                        onClick = onOpenPronunciationSettings
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    NavEntryRow(
-                        title = "记忆算法",
-                        subtitle = "当日学习规则与 SSP-MMC 研究",
-                        onClick = onOpenMemorySettings
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    NavEntryRow(
-                        title = "GitHub 项目地址",
-                        subtitle = "github.com/abing7k/FreeMOMO",
-                        onClick = {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/abing7k/FreeMOMO"))
-                            try {
-                                context.startActivity(intent)
-                            } catch (_: android.content.ActivityNotFoundException) {
-                                android.widget.Toast.makeText(context, "请在浏览器打开 github.com/abing7k/FreeMOMO", android.widget.Toast.LENGTH_LONG).show()
-                            }
-                        },
-                        testTag = "row_open_github"
-                    )
                 }
             }
+            ProfileSectionDivider()
+            ProfileRow("单词容量上限", "无限制", metric = true)
+            ProfileSectionDivider()
+            ProfileRow("已规划记忆的单词量", "${overview?.totalPlannedWords ?: 0}", metric = true)
+            ProfileRow("平均每天新学单词量", "${overview?.avgDailyNewWords ?: 0.0}", metric = true)
+            ProfileRow("平均每天复习单词量", "${overview?.avgDailyReviews ?: 0.0}", metric = true)
         }
 
         item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = "FreeMOMO v${BuildConfig.VERSION_NAME}",
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = "MIT License · 无账号 · 无追踪 · 支持飞行模式完整运行",
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            ProfileSectionDivider()
+            ProfilePreference("外观主题") {
+                ChoiceRow(AppThemeMode.entries, settings.themeMode, { it.label }, viewModel::setThemeMode)
             }
+            ProfilePreference("默认记忆模式") {
+                ChoiceRow(StudyMode.entries, settings.studyMode, { it.label }, viewModel::setStudyMode)
+            }
+            ProfilePreference("每日刷新时间") {
+                ChoiceRow(listOf(0, 2, 4), settings.dayRolloverHour, { "0$it:00" }, viewModel::setRolloverHour)
+            }
+            ProfileRow("发音设置", "离线朗读", onClick = onOpenPronunciationSettings)
+            ProfileRow("记忆算法", "SSP-MMC", onClick = onOpenMemorySettings)
+        }
+
+        item {
+            ProfileSectionDivider()
+            ProfileRow("数据管理", if (webDav.enabled) "WebDAV" else "本地备份",
+                testTag = "row_open_data_management", onClick = onOpenDataManagement)
+            ProfileRow("我的收藏夹", "${overview?.favoritesCount ?: 0} 词", onClick = onOpenFavorites)
+            ProfileRow("顽固生词本", "${overview?.mistakeWordsCount ?: 0} 词", onClick = onOpenMistakeBook)
+            ProfileRow(
+                title = "GitHub 项目地址",
+                testTag = "row_open_github",
+                onClick = {
+                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/abing7k/FreeMOMO"))
+                    try {
+                        context.startActivity(intent)
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        android.widget.Toast.makeText(context, "请在浏览器打开 github.com/abing7k/FreeMOMO", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+            )
+            Text(
+                text = "FreeMOMO v${BuildConfig.VERSION_NAME} · MIT License",
+                modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
-
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -577,65 +490,77 @@ fun DataManagementScreen(
 
 @Composable
 private fun ProfileSectionDivider() {
-    Spacer(Modifier.fillMaxWidth().height(7.dp).background(MaterialTheme.colorScheme.background))
+    Spacer(Modifier.fillMaxWidth().height(8.dp).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)))
 }
 
 @Composable
-private fun PreferenceGroup(title: String, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, style = MaterialTheme.typography.bodyLarge)
-        content()
+private fun ProfileRowDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = 16.dp),
+        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    )
+}
+
+@Composable
+private fun ProfilePreference(title: String, content: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(title, Modifier.weight(2f), fontSize = 14.sp)
+        Box(Modifier.weight(3.5f)) { content() }
     }
+    ProfileRowDivider()
 }
 
 @Composable
 private fun ProfileStatCol(value: String, label: String, modifier: Modifier) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Text(value, fontSize = 17.sp, textAlign = TextAlign.Center)
         Spacer(Modifier.height(4.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
+        Text(label, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
     }
 }
 
 @Composable
-private fun SettingMetricRow(title: String, badgeText: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 5.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        MetricPillBadge(text = badgeText, modifier = Modifier.width(88.dp))
-    }
+private fun ProfileStatDivider() {
+    VerticalDivider(Modifier.height(22.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 }
 
 @Composable
-private fun NavEntryRow(
+private fun ProfileRow(
     title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-    testTag: String? = null
+    value: String? = null,
+    metric: Boolean = false,
+    testTag: String? = null,
+    onClick: (() -> Unit)? = null
 ) {
+    val colors = MaterialTheme.colorScheme
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
+        Modifier.fillMaxWidth().heightIn(min = 54.dp)
             .let { if (testTag != null) it.testTag(testTag) else it }
-            .clickable { onClick() }
-            .padding(vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+            .let { if (onClick != null) it.clickable(onClick = onClick) else it }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            Text(subtitle, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(title, Modifier.weight(1f), fontSize = 14.sp)
+        if (value != null) {
+            if (metric) {
+                Box(
+                    Modifier.width(82.dp).heightIn(min = 30.dp).background(colors.primary, RoundedCornerShape(4.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(value, color = colors.onPrimary, fontSize = 14.sp)
+                }
+            } else {
+                Text(value, color = colors.onSurfaceVariant, fontSize = 13.sp)
+            }
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+        if (onClick != null) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), colors.onSurfaceVariant)
+        }
     }
+    ProfileRowDivider()
 }

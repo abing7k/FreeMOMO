@@ -1,0 +1,14 @@
+Phonon 31M by Gradium
+https://huggingface.co/gradium/phonon-31m-en
+INT8 LiteRT-LM conversion: https://huggingface.co/litert-community/phonon-31m-en
+
+Kokoro-82M by Hexgrad
+https://huggingface.co/hexgrad/Kokoro-82M
+CPU LiteRT-LM conversion: https://huggingface.co/litert-community/Kokoro-82M
+
+Inference uses Google MediaPipe Tasks Audio and LiteRT.
+https://github.com/google-ai-edge/mediapipe
+https://github.com/google-ai-edge/LiteRT
+
+The models and runtime are distributed under Apache License, Version 2.0.
+See Apache-2.0.txt.

@@ -40,12 +40,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## Bundled Kokoro model and speech runtime
+## Bundled speech models and runtime
 
-- [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) weights and voice embeddings are distributed under Apache-2.0. The app uses the [Sherpa-ONNX INT8 conversion](https://huggingface.co/csukuangfj/kokoro-int8-multi-lang-v1_0) with the English (US and GB) lexicons. The ONNX weights and the two selected embeddings are unchanged. The build replaces unused embeddings with zeros at their existing indices and creates indexes for the lexicons.
-- [Sherpa-ONNX v2.0.3](https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.3) is distributed under Apache-2.0. Its Android runtime includes [ONNX Runtime](https://github.com/microsoft/onnxruntime), distributed under the MIT license.
-- The APK includes license and runtime notices under `assets/licenses/`, along with the model package's license in `assets/kokoro-v1-int8/`.
+- [Phonon 31M](https://huggingface.co/gradium/phonon-31m-en) by Gradium is distributed under Apache-2.0. The APK includes the [LiteRT Community INT8 bundle](https://huggingface.co/litert-community/phonon-31m-en) for US English.
+- [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) by Hexgrad is distributed under Apache-2.0. The APK includes the [LiteRT Community CPU bundle](https://huggingface.co/litert-community/Kokoro-82M) for British English.
+- Speech synthesis uses the [MediaPipe Tasks Audio](https://github.com/google-ai-edge/mediapipe) runtime under Apache-2.0. The APK includes a copy of the license and model attribution in `assets/licenses/`.
 
-## Acknowledgments
-
-Thanks to the [Kokoro](https://github.com/hexgrad/kokoro) and [Sherpa-ONNX](https://github.com/k2-fsa/sherpa-onnx) contributors for making local speech synthesis available, and to [MaiMemo and the SSP-MMC authors](https://github.com/maimemo/SSP-MMC) for sharing their memory scheduling research.
+Thanks to Gradium, Hexgrad, and the Google AI Edge and LiteRT Community contributors for their work on local speech synthesis.

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -25,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -36,11 +38,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.freemomo.algorithm.model.ReviewPriority
 import com.freemomo.app.viewmodel.ProfileAndDataViewModel
-import com.freemomo.core.audio.PhononSpeechEngine
 import com.freemomo.ui.components.ChoiceRow
 
 private fun orderLabel(priority: ReviewPriority): String = when (priority) {
@@ -123,29 +125,35 @@ internal fun PronunciationSettingsScreen(viewModel: ProfileAndDataViewModel, onB
     val repeats = listOf(0, 1, 2, 3)
     val repeatLabel: (Int) -> String = { if (it == 0) "禁用" else it.toString() }
     SettingsPage("发音设置", viewModel, onBack) {
-        SettingSection("离线发音模型")
-        SettingValue(PhononSpeechEngine.DISPLAY_NAME, "离线 AI 合成 · 当前模型仅支持美式英语")
-        SettingSection("单词发音")
-        SettingValue("口音支持", "Phonon 31M 目前仅支持美式英语。")
+        SettingSection("离线朗读")
+        SettingOptions("口音", null, listOf(true, false), settings.preferUsPronunciation,
+            { if (it) "美音" else "英音" }, viewModel::setAccentUs)
+        SettingOptions("音色", null, listOf(false, true), settings.malePronunciation,
+            { if (it) "男声" else "女声" }, viewModel::setMalePronunciation)
         val rates = listOf(0.8f, 1f, 1.2f)
-        SettingOptions("发音速度", null, rates, rates.minBy { kotlin.math.abs(it - settings.speechRate) },
-            { if (it < 1f) "慢速" else if (it > 1f) "快速" else "中速" }, viewModel::setSpeechRate)
-        SettingOptions("显示答案后自动发音", null, repeats, settings.audioAfterCount.coerceIn(0, 3), repeatLabel,
-            viewModel::setAfterAnswerAudio)
-        SettingOptions("显示答案前自动发音", null, repeats, settings.beforeAnswerRepeats, repeatLabel,
-            viewModel::setBeforeAnswerAudio)
+        SettingOptions("语速", null, rates, rates.minBy { kotlin.math.abs(it - settings.speechRate) },
+            { if (it < 1f) "慢" else if (it > 1f) "快" else "中" }, viewModel::setSpeechRate)
         val previewStatus = when {
             playing -> "正在播放"
             generating -> "正在生成语音"
-            else -> "使用上方口音与速度"
+            else -> if (settings.preferUsPronunciation) "Phonon 31M" else "Kokoro-82M"
         }
         SettingLink("试听发音", previewStatus) { viewModel.previewPronunciation() }
-        error?.let {
-            SettingValue("试听提示", it)
+        error?.let { SettingValue("试听提示", it) }
+
+        SettingSection("自动播放")
+        SettingSwitch("单词自动播放", settings.wordAutoPlayEnabled, viewModel::setWordAutoPlay)
+        if (settings.wordAutoPlayEnabled) {
+            SettingOptions("显示答案前", null, repeats, settings.automaticWordBeforeRepeats, repeatLabel,
+                viewModel::setBeforeAnswerAudio)
+            SettingOptions("显示答案后", null, repeats, settings.automaticWordAfterRepeats, repeatLabel,
+                viewModel::setAfterAnswerAudio)
         }
-        SettingSection("例句发音")
-        SettingOptions("例句发音", "在复习卡片显示例句播放按钮。",
-            listOf(false, true), settings.sentenceAudio, { if (it) "启用" else "禁用" }, viewModel::setSentenceAudio)
+        SettingSwitch(
+            "例句自动播放", settings.autoPlayExampleAudio, viewModel::setExampleAutoPlay,
+            description = "翻开答案后朗读第一条例句"
+        )
+        SettingSwitch("显示例句播放按钮", settings.sentenceAudio, viewModel::setSentenceAudio)
     }
     androidx.compose.runtime.DisposableEffect(Unit) {
         onDispose { viewModel.clearAudioError() }
@@ -240,6 +248,32 @@ private fun <T> SettingOptions(
         Column(Modifier.weight(if (options.size == 2) 0.85f else 1.3f).widthIn(max = 310.dp)) {
             ChoiceRow(options, selected, label, onSelect)
         }
+    }
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+
+@Composable
+private fun SettingSwitch(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    description: String? = null
+) {
+    Row(
+        Modifier.fillMaxWidth()
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            description?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Switch(checked = checked, onCheckedChange = null)
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }

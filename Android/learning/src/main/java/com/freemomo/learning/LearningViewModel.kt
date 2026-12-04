@@ -5,10 +5,12 @@ import androidx.lifecycle.viewModelScope
 import com.freemomo.algorithm.model.ReviewRating
 import com.freemomo.core.audio.PronunciationAccent
 import com.freemomo.core.audio.PronunciationPlayer
-import com.freemomo.domain.model.StudyMode
+import com.freemomo.core.audio.PronunciationUtterance
+import com.freemomo.core.audio.PronunciationVoice
 import com.freemomo.domain.model.StudySessionCard
 import com.freemomo.domain.model.TodayDashboardOverview
 import com.freemomo.domain.model.UserLearningSettings
+import com.freemomo.domain.model.VocabularyWord
 import com.freemomo.domain.repository.SettingsRepository
 import com.freemomo.domain.repository.StudyRepository
 import com.freemomo.domain.repository.WordbookRepository
@@ -121,7 +123,7 @@ class LearningViewModel @Inject constructor(
 
     fun revealCard() {
         val state = _sessionState.value
-        if (state.isDefinitionRevealed) return
+        if (!state.isInSession || state.isDefinitionRevealed) return
         val nowMs = System.currentTimeMillis()
         val current = state.currentCard
         _sessionState.update {
@@ -132,7 +134,11 @@ class LearningViewModel @Inject constructor(
         }
         val settings = settingsState.value
         if (current != null) {
-            speakWord(current.snapshot.word.word, settings.preferUsPronunciation, settings.audioAfterCount)
+            pronunciationPlayer.speakSequence(
+                answerPronunciation(current.snapshot.word, settings),
+                settings.voice(),
+                settings.speechRate
+            )
         }
     }
 
@@ -140,34 +146,34 @@ class LearningViewModel @Inject constructor(
         _sessionState.update { it.copy(showExampleChinese = !it.showExampleChinese) }
     }
 
-    fun speakWord(text: String, useUsAccent: Boolean = settingsState.value.preferUsPronunciation, repeats: Int = 1) {
+    fun speakWord(text: String, useUsAccent: Boolean = settingsState.value.preferUsPronunciation) {
         val settings = settingsState.value
-        pronunciationPlayer.speak(
-            text = text,
-            accent = if (useUsAccent) PronunciationAccent.US else PronunciationAccent.UK,
-            rate = settings.speechRate,
-            repeats = repeats
-        )
+        pronunciationPlayer.speak(text, settings.voice(useUsAccent), settings.speechRate)
     }
 
     private fun playBeforeAnswer(card: StudySessionCard, settings: UserLearningSettings) {
-        val repeats = if (settings.studyMode == StudyMode.LISTENING) settings.beforeAnswerRepeats.coerceAtLeast(1)
-            else settings.beforeAnswerRepeats
-        speakWord(card.snapshot.word.word, settings.preferUsPronunciation, repeats)
+        pronunciationPlayer.speak(
+            card.snapshot.word.word,
+            settings.voice(),
+            settings.speechRate,
+            settings.automaticWordBeforeRepeats
+        )
     }
 
     private fun prewarmUpcoming(cards: List<StudySessionCard>, settings: UserLearningSettings) {
-        val accent = if (settings.preferUsPronunciation) PronunciationAccent.US else PronunciationAccent.UK
         val audioTexts = cards.take(3).flatMap { card ->
             buildList {
                 add(card.snapshot.word.word)
-                if (settings.sentenceAudio) {
-                    card.snapshot.word.examples.firstOrNull()?.english?.let(::add)
+                if (settings.autoPlayExampleAudio || settings.sentenceAudio) {
+                    card.snapshot.word.firstSpokenExample()?.let(::add)
                 }
             }
         }
-        pronunciationPlayer.prewarm(audioTexts, accent)
+        pronunciationPlayer.prewarm(audioTexts, settings.voice())
     }
+
+    private fun UserLearningSettings.voice(useUs: Boolean = preferUsPronunciation) =
+        PronunciationVoice(if (useUs) PronunciationAccent.US else PronunciationAccent.UK, malePronunciation)
 
     fun toggleCurrentWordFavorite() {
         val current = _sessionState.value.currentCard ?: return
@@ -271,6 +277,19 @@ class LearningViewModel @Inject constructor(
     }
 }
 
+
+private fun VocabularyWord.firstSpokenExample(): String? =
+    examples.firstOrNull { it.english.isNotBlank() }?.english
+
+internal fun answerPronunciation(word: VocabularyWord, settings: UserLearningSettings): List<PronunciationUtterance> =
+    buildList {
+        if (settings.automaticWordAfterRepeats > 0) {
+            add(PronunciationUtterance(word.word, settings.automaticWordAfterRepeats))
+        }
+        if (settings.autoPlayExampleAudio) {
+            word.firstSpokenExample()?.let { add(PronunciationUtterance(it)) }
+        }
+    }
 
 internal fun reinforcementInsertIndex(remainingCards: Int, delayCards: Int): Int =
     delayCards.coerceIn(0, remainingCards)

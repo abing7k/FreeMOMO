@@ -135,11 +135,27 @@ data class UserLearningSettings(
     val audioBeforeCount: Int = -1,
     val audioAfterCount: Int = 0,
     val sentenceAudio: Boolean = true,
+    val wordAutoPlayOverride: Boolean? = null,
+    val autoPlayExampleAudio: Boolean = false,
+    val malePronunciation: Boolean = false,
     val randomAutoSelection: Boolean = false,
     val updatedAtEpochMs: Long = 0L
 ) {
     val beforeAnswerRepeats: Int
         get() = if (audioBeforeCount < 0) if (autoPlayAudio) 1 else 0 else audioBeforeCount.coerceIn(0, 3)
+
+    val wordAutoPlayEnabled: Boolean
+        get() = wordAutoPlayOverride ?: (beforeAnswerRepeats > 0 || audioAfterCount > 0)
+
+    val automaticWordBeforeRepeats: Int
+        get() = when {
+            !wordAutoPlayEnabled -> 0
+            audioAfterCount <= 0 -> beforeAnswerRepeats.coerceAtLeast(1)
+            else -> beforeAnswerRepeats
+        }
+
+    val automaticWordAfterRepeats: Int
+        get() = if (wordAutoPlayEnabled) audioAfterCount.coerceIn(0, 3) else 0
 
     fun estimatedNewWordsPerDay(averageNewWords: Double, due: Int): Int =
         if (combinedDailyGoal && averageNewWords >= 1.0) {

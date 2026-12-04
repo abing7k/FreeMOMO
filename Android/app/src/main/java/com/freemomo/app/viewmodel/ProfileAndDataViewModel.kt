@@ -6,6 +6,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.freemomo.algorithm.model.ReviewPriority
 import com.freemomo.core.audio.PronunciationAccent
+import com.freemomo.core.audio.PronunciationVoice
 import com.freemomo.core.audio.PronunciationPlayer
 import com.freemomo.domain.model.AppThemeMode
 import com.freemomo.domain.model.RestorePreviewInfo
@@ -86,11 +87,8 @@ class ProfileAndDataViewModel @Inject constructor(
         }
     }
 
-    fun setAccentUs(preferUs: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.updateSettings { it.copy(preferUsPronunciation = preferUs) }
-        }
-    }
+    fun setAccentUs(preferUs: Boolean) = changeSettings { it.copy(preferUsPronunciation = preferUs) }
+    fun setMalePronunciation(male: Boolean) = changeSettings { it.copy(malePronunciation = male) }
 
     val reviewCount = studyRepository.observeReviewCount()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
@@ -103,8 +101,18 @@ class ProfileAndDataViewModel @Inject constructor(
     fun setShowIntervals(show: Boolean) = changeSettings { it.copy(showReviewIntervals = show) }
     fun setVagueCompletion(allow: Boolean) = changeSettings { it.copy(allowVagueCompletion = allow) }
     fun setSpeechRate(rate: Float) = changeSettings { it.copy(speechRate = rate) }
-    fun setBeforeAnswerAudio(count: Int) = changeSettings { it.copy(audioBeforeCount = count, autoPlayAudio = count > 0) }
-    fun setAfterAnswerAudio(count: Int) = changeSettings { it.copy(audioAfterCount = count) }
+    fun setWordAutoPlay(enabled: Boolean) = changeSettings { it.copy(wordAutoPlayOverride = enabled) }
+    fun setExampleAutoPlay(enabled: Boolean) = changeSettings { it.copy(autoPlayExampleAudio = enabled) }
+    fun setBeforeAnswerAudio(count: Int) = changeSettings {
+        it.copy(audioBeforeCount = count, wordAutoPlayOverride = count > 0 || it.audioAfterCount > 0)
+    }
+    fun setAfterAnswerAudio(count: Int) = changeSettings {
+        it.copy(
+            audioBeforeCount = it.automaticWordBeforeRepeats,
+            audioAfterCount = count,
+            wordAutoPlayOverride = count > 0 || it.automaticWordBeforeRepeats > 0
+        )
+    }
     fun setSentenceAudio(enabled: Boolean) = changeSettings { it.copy(sentenceAudio = enabled) }
 
     private fun changeSettings(transform: (UserLearningSettings) -> UserLearningSettings) {
@@ -122,8 +130,11 @@ class ProfileAndDataViewModel @Inject constructor(
     fun previewPronunciation() {
         val current = settings.value
         pronunciationPlayer.speak(
-            text = "Hello. Listen and repeat. This is a pronunciation test.",
-            accent = if (current.preferUsPronunciation) PronunciationAccent.US else PronunciationAccent.UK,
+            text = "The train will arrive at the central station in ten minutes.",
+            voice = PronunciationVoice(
+                if (current.preferUsPronunciation) PronunciationAccent.US else PronunciationAccent.UK,
+                current.malePronunciation
+            ),
             rate = current.speechRate
         )
     }

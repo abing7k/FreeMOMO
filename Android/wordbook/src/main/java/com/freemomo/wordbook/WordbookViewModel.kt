@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.freemomo.core.audio.PronunciationAccent
+import com.freemomo.core.audio.PronunciationVoice
 import com.freemomo.core.audio.PronunciationPlayer
 import com.freemomo.core.io.HashAndEncodingUtils
 import com.freemomo.domain.model.DuplicateStrategy
@@ -189,7 +190,10 @@ class WordbookViewModel @Inject constructor(
     fun speak(text: String, uk: Boolean = !settings.value.preferUsPronunciation) {
         pronunciationPlayer.speak(
             text = text,
-            accent = if (uk) PronunciationAccent.UK else PronunciationAccent.US,
+            voice = PronunciationVoice(
+                if (uk) PronunciationAccent.UK else PronunciationAccent.US,
+                settings.value.malePronunciation
+            ),
             rate = settings.value.speechRate
         )
     }
